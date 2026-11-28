@@ -38,7 +38,7 @@ configuration already ships, without a new dependency or a frozen agent-harness.
 - After the new `hosts.yml` is in place, the previous token is revoked with itself
     (`DELETE /installation/token`), so at most one agent token is live per Mac; a 401 means it
     already expired, and other failures are logged without failing the run.
-- The config dir stays `~/.config/agent-harness/gh`, so agent-config's `GH_CONFIG_DIR` and the
+- The config dir stays `~/.config/agent-harness/gh`, so the agents' `GH_CONFIG_DIR`, which dotfiles sets, and the
     sandbox rules that keep the key unreadable apply unchanged. `nix/checks.nix` requires every
     provider that agent-harness renders to deny reading the key.
 

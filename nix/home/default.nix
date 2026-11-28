@@ -56,7 +56,7 @@ let
   adrCheckPackage = agent-config.packages.${system}.adr-check;
   lspmuxSocket = "${config.home.homeDirectory}/Library/Application Support/lspmux/lspmux.sock";
   nvimLogFile = "${config.xdg.stateHome}/agent-harness/nvim.log";
-  # Agents run gh from this config dir with a one-hour GitHub App token; agent-config points GH_CONFIG_DIR here.
+  # Agents run gh from this config dir with a one-hour GitHub App token; GH_CONFIG_DIR below points here.
   agentGithubToken = {
     appId = 5354507;
     privateKeyPath = "${config.home.homeDirectory}/.ssh/github_app.pem";
@@ -634,8 +634,10 @@ in
         herdr = herdrHookBundle;
       };
       # Sandboxed Neovim cannot write ~/.local/state/nvim, so log into the writable hook state directory.
+      # gh reads the minted agent token from GH_CONFIG_DIR; the source cannot set it because these values do not expand ~.
       claude.settings.env = {
         NVIM_LOG_FILE = nvimLogFile;
+        GH_CONFIG_DIR = agentGithubToken.configDir;
         DISABLE_TELEMETRY = "1";
         DISABLE_ERROR_REPORTING = "1";
         DISABLE_FEEDBACK_COMMAND = "1";
@@ -645,6 +647,7 @@ in
       codex.settings = {
         shell_environment_policy.set = {
           NVIM_LOG_FILE = nvimLogFile;
+          GH_CONFIG_DIR = agentGithubToken.configDir;
         }
         // telemetryOptOuts;
         analytics.enabled = false;

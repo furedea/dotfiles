@@ -153,7 +153,7 @@ let
       touch "$out"
     '';
   nvimLogFile = "${home.xdg.stateHome}/agent-harness/nvim.log";
-  # Agents keep the gh config dir they had under agent-harness, so GH_CONFIG_DIR in agent-config stays valid.
+  # Agents keep the gh config dir they had under agent-harness; dotfiles sets GH_CONFIG_DIR to it for Claude and Codex.
   ghConfigDir = "${home.home.homeDirectory}/.config/agent-harness/gh";
   agentGithubTokenJob = host: host.launchd.agents.agent-github-token.config;
   githubAppKey = "${home.home.homeDirectory}/.ssh/github_app.pem";
