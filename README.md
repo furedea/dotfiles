@@ -182,6 +182,12 @@ that source for each provider. This repository also builds release-matched Herdr
 hook bundle and composes it through the module's generic `hooks`
 boundary. Herdr comes from the pinned flake input.
 
+Agents run `gh` as a GitHub App, not as the owner. The `agent-github-token` launchd
+agent mints a one-hour installation token every 15 minutes into
+`~/.config/agent-harness/gh`, the directory agent-config sets as `GH_CONFIG_DIR`
+([ADR-0055](docs/adr/0055_mint_the_agent_github_token_in_dotfiles.md)); its log is
+`~/Library/Logs/agent-github-token.log`.
+
 Servers without Nix use the bootstrap script in agent-config instead of the Home
 Manager module; it still reads host-specific settings from `~/.config/dotfiles/`.
 Verification state, hook decisions, and the other behavior of the source are
@@ -247,7 +253,7 @@ reference files.
 ├── zsh/ and bash/             # Interactive shell configuration
 ├── nvim/ and vim/             # Editor configuration
 ├── herdr/                     # Herdr UI and plugin synchronization
-├── scripts/                   # Shell launchers for agent CLIs
+├── scripts/                   # Shell scripts that Nix packages
 ├── .agents/                   # Repository rules for the agent harness hooks
 ├── ghostty/                   # Terminal configuration
 ├── zed/                       # Zed editor settings

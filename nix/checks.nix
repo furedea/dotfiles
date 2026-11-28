@@ -153,7 +153,9 @@ let
       touch "$out"
     '';
   nvimLogFile = "${home.xdg.stateHome}/agent-harness/nvim.log";
-  ghConfigDir = home.programs.agent-harness.github.agentToken.configDir;
+  # Agents keep the gh config dir they had under agent-harness, so GH_CONFIG_DIR in agent-config stays valid.
+  ghConfigDir = "${home.home.homeDirectory}/.config/agent-harness/gh";
+  agentGithubTokenJob = host: host.launchd.agents.agent-github-token.config;
   claudeEnv = home.programs.agent-harness.claude.composedSettings.env;
   codexEnv = home.programs.agent-harness.codex.composedSettings.shell_environment_policy.set;
   # Forcing the derivation path evaluates the whole system without building it.
@@ -301,6 +303,31 @@ in
         && (claudeEnv.GH_CONFIG_DIR or null) == ghConfigDir;
       agent-codex-env-managed-paths =
         (codexEnv.NVIM_LOG_FILE or null) == nvimLogFile && (codexEnv.GH_CONFIG_DIR or null) == ghConfigDir;
+      # dotfiles mints the agents' GitHub App token; agent-harness no longer has a credential option.
+      agent-harness-has-no-github-option = !(home.programs.agent-harness ? github);
+      agent-github-token-job-on-both =
+        builtins.all
+          (
+            host:
+            let
+              job = agentGithubTokenJob host;
+            in
+            host.launchd.agents.agent-github-token.enable
+            &&
+              builtins.tail job.ProgramArguments == [
+                "5354507"
+                "${host.home.homeDirectory}/.ssh/github_app.pem"
+                ghConfigDir
+              ]
+            && job.RunAtLoad
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      # Installation tokens live one hour; each run mints a new one, so several runs fit in that hour.
+      agent-github-token-refreshes-within-lifetime =
+        (agentGithubTokenJob home).StartInterval * 3 < 60 * 60;
       # Default-on telemetry and update checks stay off in login shells and in agents that skip .zshenv.
       telemetry-opt-outs-in-agent-envs =
         builtins.all (name: (claudeEnv.${name} or null) == telemetryOptOuts.${name}) (
@@ -807,6 +834,15 @@ in
             -d '{"username":"x","email":"x@example.com","password":"pw"}' "http://$ATUIN_HOST:$ATUIN_PORT/register")
           test "$code" = 400
           test -f server.db
+          touch $out
+        '';
+
+    # The launchd job runs the packaged script; its pinned tools must resolve.
+    agent-github-token-script =
+      pkgs.runCommand "agent-github-token-script"
+        { script = builtins.head (agentGithubTokenJob home).ProgramArguments; }
+        ''
+          "$script" --help | grep -q '<APP_ID> <PRIVATE_KEY> <CONFIG_DIR>'
           touch $out
         '';
 

@@ -56,6 +56,26 @@ let
   adrCheckPackage = agent-config.packages.${system}.adr-check;
   lspmuxSocket = "${config.home.homeDirectory}/Library/Application Support/lspmux/lspmux.sock";
   nvimLogFile = "${config.xdg.stateHome}/agent-harness/nvim.log";
+  # Agents run gh from this config dir with a one-hour GitHub App token; agent-config points GH_CONFIG_DIR here.
+  agentGithubToken = {
+    appId = 5354507;
+    privateKeyPath = "${config.home.homeDirectory}/.ssh/github_app.pem";
+    configDir = "${config.home.homeDirectory}/.config/agent-harness/gh";
+    # Each run mints a fresh token, so a quarter hour leaves three retries before the current one expires.
+    intervalSecs = 15 * 60;
+  };
+  mintGithubAppToken = pkgs.writeShellScript "mint_github_app_token" ''
+    export TOOLS_PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.curl
+        pkgs.gnugrep
+        pkgs.jq
+        pkgs.openssl
+      ]
+    }
+    ${builtins.readFile ../../scripts/github-app-token/mint_github_app_token.sh}
+  '';
   # Agents started by launchd or T3 do not read .zshenv, so they receive the same opt-outs.
   telemetryOptOuts = {
     GH_TELEMETRY = "disabled";
@@ -625,15 +645,6 @@ in
         check_for_update_on_startup = false;
         features.daemon_auto_start = false;
       };
-      # gh runs sandboxed with a one-hour token minted from this GitHub App; the key stays unreadable.
-      github.agentToken = {
-        enable = true;
-        source = "app";
-        app = {
-          id = 5354507;
-          privateKeyPath = "${config.home.homeDirectory}/.ssh/github_app.pem";
-        };
-      };
     };
 
     yazi = {
@@ -727,6 +738,23 @@ in
         ProcessType = "Background";
         RunAtLoad = true;
         StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/lspmux.log";
+      };
+    };
+    agent-github-token = {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          "${mintGithubAppToken}"
+          (toString agentGithubToken.appId)
+          agentGithubToken.privateKeyPath
+          agentGithubToken.configDir
+        ];
+        # launchd runs a missed interval once after wake.
+        StartInterval = agentGithubToken.intervalSecs;
+        RunAtLoad = true;
+        ProcessType = "Background";
+        StandardOutPath = "${config.home.homeDirectory}/Library/Logs/agent-github-token.log";
+        StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/agent-github-token.log";
       };
     };
   }
