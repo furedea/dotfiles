@@ -7,6 +7,7 @@ function generate_app_key() {
 }
 
 # A curl stand-in that records each request and answers from FAKE_* variables.
+# The revoke endpoint answers with only an HTTP status, as curl --write-out '%{http_code}' prints it.
 function install_fake_curl() {
   local _bin="$1"
   mkdir -p "$_bin"
@@ -27,6 +28,13 @@ case "$url" in
   */app/installations/*/access_tokens)
     [[ "${FAKE_FAIL_MINT:-0}" == "1" ]] && exit 22
     printf '%s' "${FAKE_TOKEN_RESPONSE:-$default_token_response}"
+    ;;
+  */installation/token)
+    if [[ -n "${FAKE_HOSTS_SNAPSHOT:-}" ]]; then
+      cp "$FAKE_CONFIG_DIR/hosts.yml" "$FAKE_HOSTS_SNAPSHOT"
+    fi
+    [[ "${FAKE_FAIL_REVOKE:-0}" == "1" ]] && exit 7
+    printf '%s' "${FAKE_REVOKE_STATUS:-204}"
     ;;
   *) exit 6 ;;
 esac

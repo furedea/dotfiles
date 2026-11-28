@@ -61,6 +61,14 @@ let
     appId = 5354507;
     privateKeyPath = "${config.home.homeDirectory}/.ssh/github_app.pem";
     configDir = "${config.home.homeDirectory}/.config/agent-harness/gh";
+    # What agents use gh and git for: CI runs, pushes, Issues, PRs. New App permissions stay out until listed here.
+    permissions = [
+      "actions=read"
+      "contents=write"
+      "issues=write"
+      "metadata=read"
+      "pull_requests=write"
+    ];
     # Each run mints a fresh token, so a quarter hour leaves three retries before the current one expires.
     intervalSecs = 15 * 60;
   };
@@ -748,7 +756,8 @@ in
           (toString agentGithubToken.appId)
           agentGithubToken.privateKeyPath
           agentGithubToken.configDir
-        ];
+        ]
+        ++ agentGithubToken.permissions;
         # launchd runs a missed interval once after wake.
         StartInterval = agentGithubToken.intervalSecs;
         RunAtLoad = true;
