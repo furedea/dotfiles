@@ -117,7 +117,30 @@ let
   telemetryOptOutExports = lib.mapAttrsToList (
     name: value: "export ${name}=${value}"
   ) telemetryOptOuts;
-  codexSettings = home.programs.agent-harness.codex.composedSettings;
+  agentHarness = home.programs.agent-harness;
+  # agent-harness keeps its composition private: like its module, read the profile's source settings
+  # at evaluation time and overlay the Home Manager settings, which is what it renders.
+  agentSourceTree =
+    let
+      tree = agentHarness.source.tree or agentHarness.source;
+      profileTree = tree + "/profiles/${agentHarness.profile}";
+    in
+    if builtins.pathExists profileTree then profileTree else tree;
+  composedAgentSettings = {
+    claude = lib.recursiveUpdate (builtins.fromJSON (
+      builtins.readFile (agentSourceTree + "/claude/settings.json")
+    )) agentHarness.claude.settings;
+    codex = lib.recursiveUpdate (builtins.fromTOML (
+      builtins.readFile (agentSourceTree + "/codex/config.toml")
+    )) agentHarness.codex.settings;
+    antigravity = lib.recursiveUpdate (
+      if builtins.pathExists (agentSourceTree + "/antigravity/settings.json") then
+        builtins.fromJSON (builtins.readFile (agentSourceTree + "/antigravity/settings.json"))
+      else
+        { }
+    ) agentHarness.antigravity.settings;
+  };
+  codexSettings = composedAgentSettings.codex;
   lspmuxSocket = "${home.home.homeDirectory}/Library/Application Support/lspmux/lspmux.sock";
   serviceNames = config: builtins.attrNames config.launchd.agents;
   zedSettingLines = map lib.trim (lib.splitString "\n" (builtins.readFile ../zed/settings.json));
@@ -175,9 +198,9 @@ let
   anyDenyCoversGithubAppKey =
     prefix: entries:
     builtins.any denyCoversGithubAppKey (builtins.filter (lib.hasPrefix prefix) entries);
-  claudeSettings = home.programs.agent-harness.claude.composedSettings;
+  claudeSettings = composedAgentSettings.claude;
   claudeEnv = claudeSettings.env;
-  codexEnv = home.programs.agent-harness.codex.composedSettings.shell_environment_policy.set;
+  codexEnv = codexSettings.shell_environment_policy.set;
   # Forcing the derivation path evaluates the whole system without building it.
   evaluatesToDerivation =
     config:
@@ -327,8 +350,8 @@ in
       github-app-key-covers-every-rendered-provider =
         builtins.attrNames (
           lib.filterAttrs (
-            _: provider: builtins.isAttrs provider && (provider.enable or false) && provider ? composedSettings
-          ) home.programs.agent-harness
+            _: provider: builtins.isAttrs provider && (provider.enable or false) && provider ? settings
+          ) (removeAttrs agentHarness [ "github" ])
         ) == [
           "antigravity"
           "claude"
@@ -347,10 +370,10 @@ in
           builtins.attrNames filesystem
         );
       github-app-key-unreadable-by-antigravity = anyDenyCoversGithubAppKey "read_file(" (
-        home.programs.agent-harness.antigravity.composedSettings.permissions.deny or [ ]
+        composedAgentSettings.antigravity.permissions.deny or [ ]
       );
-      # dotfiles mints the agents' GitHub App token; agent-harness no longer has a credential option.
-      agent-harness-has-no-github-option = !(home.programs.agent-harness ? github);
+      # dotfiles mints the agents' GitHub App token; agent-harness only keeps a removal notice for its old option.
+      agent-harness-github-option-removed = !(builtins.tryEval agentHarness.github).success;
       agent-github-token-job-on-both =
         builtins.all
           (
@@ -478,7 +501,7 @@ in
       # Sandboxed agents cannot write ~/.local/state/nvim, so Neovim would drop nvim.log in the workspace.
       agent-nvim-log-in-writable-state =
         let
-          claude = home.programs.agent-harness.claude.composedSettings;
+          claude = claudeSettings;
         in
         claude.env.NVIM_LOG_FILE == nvimLogFile
         && builtins.elem "~/.local/state/agent-harness" claude.sandbox.filesystem.allowWrite;
