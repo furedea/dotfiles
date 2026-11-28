@@ -31,14 +31,24 @@ configuration already ships, without a new dependency or a frozen agent-harness.
     replaces `hosts.yml` atomically with mode 0600, keeping the current one on any failure.
 - A launchd agent on both Macs runs it at load and every 15 minutes, minting a fresh token each
     time instead of tracking expiry, so a missed or failed run still leaves a valid token.
+- Each token asks for an explicit permission list (today the App's five: `actions:read`,
+    `contents:write`, `issues:write`, `metadata:read`, `pull_requests:write`), so a permission
+    later added to the App does not reach agents until dotfiles lists it. Repositories are not
+    narrowed: the installation covers all of the owner's repositories and agents work across them.
+- After the new `hosts.yml` is in place, the previous token is revoked with itself
+    (`DELETE /installation/token`), so at most one agent token is live per Mac; a 401 means it
+    already expired, and other failures are logged without failing the run.
 - The config dir stays `~/.config/agent-harness/gh`, so agent-config's `GH_CONFIG_DIR` and the
-    sandbox rules that keep the key unreadable apply unchanged.
+    sandbox rules that keep the key unreadable apply unchanged. `nix/checks.nix` requires every
+    provider that agent-harness renders to deny reading the key.
 
 ### Consequences
 
 - Good, because agent-harness carries no credential code, and the token flow is visible in one
     script with its own Bats specification.
 - Good, because no state file is needed: every run is a full mint.
-- Bad, because GitHub sees four token requests an hour per Mac instead of about one.
+- Good, because a leaked token is useful for at most the 15 minutes until the next run revokes it.
+- Bad, because GitHub sees four mint and four revoke requests an hour per Mac instead of about
+    one mint.
 - Bad, because the gh config dir keeps the `agent-harness` name, which no longer owns it; renaming
     it needs a coordinated change with agent-config.

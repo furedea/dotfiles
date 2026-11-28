@@ -156,7 +156,27 @@ let
   # Agents keep the gh config dir they had under agent-harness, so GH_CONFIG_DIR in agent-config stays valid.
   ghConfigDir = "${home.home.homeDirectory}/.config/agent-harness/gh";
   agentGithubTokenJob = host: host.launchd.agents.agent-github-token.config;
-  claudeEnv = home.programs.agent-harness.claude.composedSettings.env;
+  githubAppKey = "${home.home.homeDirectory}/.ssh/github_app.pem";
+  # A deny entry covers the key when it names the key or a directory above it, in any spelling the harnesses accept.
+  denyCoversGithubAppKey =
+    entry:
+    let
+      inner = lib.removeSuffix ")" (lib.removePrefix "read_file(" (lib.removePrefix "Read(" entry));
+      absolute =
+        if lib.hasPrefix "//" inner then
+          lib.removePrefix "/" inner
+        else if lib.hasPrefix "~/" inner then
+          "${home.home.homeDirectory}/${lib.removePrefix "~/" inner}"
+        else
+          inner;
+      path = lib.removeSuffix "/**" absolute;
+    in
+    path == githubAppKey || lib.hasPrefix "${path}/" githubAppKey;
+  anyDenyCoversGithubAppKey =
+    prefix: entries:
+    builtins.any denyCoversGithubAppKey (builtins.filter (lib.hasPrefix prefix) entries);
+  claudeSettings = home.programs.agent-harness.claude.composedSettings;
+  claudeEnv = claudeSettings.env;
   codexEnv = home.programs.agent-harness.codex.composedSettings.shell_environment_policy.set;
   # Forcing the derivation path evaluates the whole system without building it.
   evaluatesToDerivation =
@@ -303,6 +323,32 @@ in
         && (claudeEnv.GH_CONFIG_DIR or null) == ghConfigDir;
       agent-codex-env-managed-paths =
         (codexEnv.NVIM_LOG_FILE or null) == nvimLogFile && (codexEnv.GH_CONFIG_DIR or null) == ghConfigDir;
+      # Every rendered provider with a read-deny surface keeps the App key out of agents' reach.
+      github-app-key-covers-every-rendered-provider =
+        builtins.attrNames (
+          lib.filterAttrs (
+            _: provider: builtins.isAttrs provider && (provider.enable or false) && provider ? composedSettings
+          ) home.programs.agent-harness
+        ) == [
+          "antigravity"
+          "claude"
+          "codex"
+        ];
+      github-app-key-unreadable-by-claude =
+        anyDenyCoversGithubAppKey "Read(" (claudeSettings.permissions.deny or [ ])
+        && anyDenyCoversGithubAppKey "" (claudeSettings.sandbox.filesystem.denyRead or [ ]);
+      github-app-key-unreadable-by-codex =
+        let
+          profile = codexSettings.default_permissions or null;
+          filesystem = codexSettings.permissions.${profile}.filesystem or { };
+        in
+        profile != null
+        && builtins.any (name: filesystem.${name} == "deny" && denyCoversGithubAppKey name) (
+          builtins.attrNames filesystem
+        );
+      github-app-key-unreadable-by-antigravity = anyDenyCoversGithubAppKey "read_file(" (
+        home.programs.agent-harness.antigravity.composedSettings.permissions.deny or [ ]
+      );
       # dotfiles mints the agents' GitHub App token; agent-harness no longer has a credential option.
       agent-harness-has-no-github-option = !(home.programs.agent-harness ? github);
       agent-github-token-job-on-both =
@@ -318,6 +364,11 @@ in
                 "5354507"
                 "${host.home.homeDirectory}/.ssh/github_app.pem"
                 ghConfigDir
+                "actions=read"
+                "contents=write"
+                "issues=write"
+                "metadata=read"
+                "pull_requests=write"
               ]
             && job.RunAtLoad
           )
@@ -842,7 +893,7 @@ in
       pkgs.runCommand "agent-github-token-script"
         { script = builtins.head (agentGithubTokenJob home).ProgramArguments; }
         ''
-          "$script" --help | grep -q '<APP_ID> <PRIVATE_KEY> <CONFIG_DIR>'
+          "$script" --help | grep -qF '<APP_ID> <PRIVATE_KEY> <CONFIG_DIR> <PERMISSION>=<ACCESS>...'
           touch $out
         '';
 
