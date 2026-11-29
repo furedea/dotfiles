@@ -92,16 +92,15 @@ YAML
 
 @test "the JWT is RS256, issued by the App for under ten minutes, and verifies with the App key" {
   "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
-  local now jwt header claims
-  now=$(date +%s)
-  jwt=$(jwt_of_request 1)
+  local -r now=$(date +%s)
+  local -r jwt=$(jwt_of_request 1)
+  local header claims signature
   IFS=. read -r header claims signature <<<"$jwt"
 
   [ "$(base64url_decode "$header" | jq -c .)" = '{"alg":"RS256","typ":"JWT"}' ]
   [ "$(base64url_decode "$claims" | jq -r .iss)" = "12345" ]
-  local iat exp
-  iat=$(base64url_decode "$claims" | jq .iat)
-  exp=$(base64url_decode "$claims" | jq .exp)
+  local -r iat=$(base64url_decode "$claims" | jq .iat)
+  local -r exp=$(base64url_decode "$claims" | jq .exp)
   ((iat <= now && now - iat <= 120))
   ((exp > now && exp - iat <= 600))
   openssl pkey -in "$KEY" -pubout -out "$BATS_TEST_TMPDIR/app.pub"
