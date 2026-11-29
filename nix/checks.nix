@@ -198,6 +198,12 @@ let
   anyDenyCoversGithubAppKey =
     prefix: entries:
     builtins.any denyCoversGithubAppKey (builtins.filter (lib.hasPrefix prefix) entries);
+  # Claude Code reads `Read(/path)` relative to the project; only `Read(//path)` is absolute.
+  claudeReadDenyCoversGithubAppKey =
+    entries:
+    anyDenyCoversGithubAppKey "Read(" (
+      builtins.filter (entry: !(lib.hasPrefix "Read(/" entry && !(lib.hasPrefix "Read(//" entry))) entries
+    );
   claudeSettings = composedAgentSettings.claude;
   claudeEnv = claudeSettings.env;
   codexEnv = codexSettings.shell_environment_policy.set;
@@ -358,7 +364,7 @@ in
           "codex"
         ];
       github-app-key-unreadable-by-claude =
-        anyDenyCoversGithubAppKey "Read(" (claudeSettings.permissions.deny or [ ])
+        claudeReadDenyCoversGithubAppKey (claudeSettings.permissions.deny or [ ])
         && anyDenyCoversGithubAppKey "" (claudeSettings.sandbox.filesystem.denyRead or [ ]);
       github-app-key-unreadable-by-codex =
         let
