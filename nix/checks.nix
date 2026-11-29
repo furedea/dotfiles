@@ -911,12 +911,32 @@ in
           touch $out
         '';
 
-    # The launchd job runs the packaged script; its pinned tools must resolve.
+    # The Bats specification again, with the script limited to the tools the launchd job pins
+    # (curl stays faked), so a tool the job does not ship fails here instead of in launchd.
     agent-github-token-script =
       pkgs.runCommand "agent-github-token-script"
-        { script = builtins.head (agentGithubTokenJob home).ProgramArguments; }
+        {
+          nativeBuildInputs = [
+            pkgs.bats
+            pkgs.coreutils
+            pkgs.findutils
+            pkgs.gnused
+            pkgs.jq
+            pkgs.openssl
+          ];
+          src = lib.fileset.toSource {
+            root = ../.;
+            fileset = lib.fileset.unions [
+              ../scripts/github-app-token
+              ../tests/github-app-token
+            ];
+          };
+          MINT_TOOLS_PATH = lib.makeBinPath (
+            builtins.filter (tool: tool != pkgs.curl) (import ./agent_github_token.nix pkgs).tools
+          );
+        }
         ''
-          "$script" --help | grep -qF '<APP_ID> <PRIVATE_KEY> <CONFIG_DIR> <PERMISSION>=<ACCESS>...'
+          bats "$src/tests/github-app-token"
           touch $out
         '';
 

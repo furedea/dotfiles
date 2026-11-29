@@ -73,15 +73,7 @@ let
     intervalSecs = 15 * 60;
   };
   mintGithubAppToken = pkgs.writeShellScript "mint_github_app_token" ''
-    export TOOLS_PATH=${
-      lib.makeBinPath [
-        pkgs.coreutils
-        pkgs.curl
-        pkgs.gnugrep
-        pkgs.jq
-        pkgs.openssl
-      ]
-    }
+    export TOOLS_PATH=${lib.makeBinPath (import ../agent_github_token.nix pkgs).tools}
     ${builtins.readFile ../../scripts/github-app-token/mint_github_app_token.sh}
   '';
   # Agents started by launchd or T3 do not read .zshenv, so they receive the same opt-outs.

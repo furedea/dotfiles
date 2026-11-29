@@ -12,7 +12,8 @@ setup() {
   mkdir -p "$FAKE_LOG_DIR"
   generate_app_key "$KEY"
   install_fake_curl "$BATS_TEST_TMPDIR/bin"
-  export TOOLS_PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+  # MINT_TOOLS_PATH lets a Nix check run the script with only the tools it is packaged with.
+  export TOOLS_PATH="$BATS_TEST_TMPDIR/bin:${MINT_TOOLS_PATH:-$PATH}"
   export FAKE_CONFIG_DIR="$CONFIG_DIR"
   PERMISSIONS=(contents=write issues=write)
 }
@@ -56,8 +57,8 @@ YAML
 @test "hosts.yml is readable by the owner only and the config directory is private" {
   "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
 
-  [ "$(stat -f %Lp "$CONFIG_DIR/hosts.yml" 2>/dev/null || stat -c %a "$CONFIG_DIR/hosts.yml")" = "600" ]
-  [ "$(stat -f %Lp "$CONFIG_DIR" 2>/dev/null || stat -c %a "$CONFIG_DIR")" = "700" ]
+  [ "$(file_mode "$CONFIG_DIR/hosts.yml")" = "600" ]
+  [ "$(file_mode "$CONFIG_DIR")" = "700" ]
 }
 
 @test "a missing config.yml is created with version 1 and an existing one is kept" {

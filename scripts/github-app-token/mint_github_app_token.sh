@@ -127,8 +127,14 @@ function installation_token() {
 
 function current_token() {
   local _config_dir="$1"
+  local _line
   if [[ -f "$_config_dir/hosts.yml" ]]; then
-    sed -n 's/^ *oauth_token: //p' "$_config_dir/hosts.yml" | head -n 1
+    while IFS= read -r _line || [[ -n "$_line" ]]; do
+      if [[ "$_line" =~ ^\ *oauth_token:\ (.+)$ ]]; then
+        printf '%s' "${BASH_REMATCH[1]}"
+        return 0
+      fi
+    done <"$_config_dir/hosts.yml"
   fi
 }
 

@@ -11,8 +11,9 @@ function generate_app_key() {
 function install_fake_curl() {
   local _bin="$1"
   mkdir -p "$_bin"
-  cat >"$_bin/curl" <<'FAKE'
-#!/usr/bin/env bash
+  # The script under test runs it with TOOLS_PATH, so it brings its own bash and PATH.
+  printf '#!%s\nexport PATH=%q\n' "$BASH" "$PATH" >"$_bin/curl"
+  cat >>"$_bin/curl" <<'FAKE'
 set -euo pipefail
 request_number=$(($(find "$FAKE_LOG_DIR" -name 'argv.*' | wc -l) + 1))
 printf '%s\n' "$@" >"$FAKE_LOG_DIR/argv.$request_number"
@@ -48,4 +49,9 @@ function base64url_decode() {
   _data="${_data//_//}"
   while ((${#_data} % 4)); do _data+="="; done
   printf '%s' "$_data" | openssl base64 -d -A
+}
+
+# GNU stat takes -c; BSD stat rejects it and takes -f, where GNU -f would report the file system.
+function file_mode() {
+  stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"
 }
