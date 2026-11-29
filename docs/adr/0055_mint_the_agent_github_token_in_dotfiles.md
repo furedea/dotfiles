@@ -48,6 +48,9 @@ configuration already ships, without a new dependency or a frozen agent-harness.
     script with its own Bats specification.
 - Good, because no state file is needed: every run is a full mint.
 - Good, because a leaked token is useful for at most the 15 minutes until the next run revokes it.
+- Bad, because a `gh` process keeps the token it read at start, so one that outlives the next
+    run (a `gh run watch` that began just before it) gets 401 and must be restarted; the owner
+    chose at most one live token over that overlap.
 - Bad, because GitHub sees four mint and four revoke requests an hour per Mac instead of about
     one mint.
 - Bad, because the gh config dir keeps the `agent-harness` name, which no longer owns it; renaming
