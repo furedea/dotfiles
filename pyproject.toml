@@ -27,7 +27,7 @@ exclude-newer = "1 week"
 
 [dependency-groups]
 lint = [
-  "ruff==0.17.5",
+  "ruff==0.17.6",
 ]
 typecheck = [
   "ty==0.0.104",
