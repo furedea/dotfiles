@@ -564,10 +564,10 @@ in
         };
         update.method = "never";
         git = {
-          pagers = [
+          diffRenderers = [
             {
               colorArg = "always";
-              pager = "delta --paging=never";
+              command = "delta --paging=never";
             }
           ];
           branchLogCmd = "git log --graph --color=always --pretty='%Cred%h%Creset -%C(auto)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' {{branchName}} --";
