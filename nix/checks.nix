@@ -117,7 +117,30 @@ let
   telemetryOptOutExports = lib.mapAttrsToList (
     name: value: "export ${name}=${value}"
   ) telemetryOptOuts;
-  codexSettings = home.programs.agent-harness.codex.composedSettings;
+  agentHarness = home.programs.agent-harness;
+  # agent-harness keeps its composition private: like its module, read the profile's source settings
+  # at evaluation time and overlay the Home Manager settings, which is what it renders.
+  agentSourceTree =
+    let
+      tree = agentHarness.source.tree or agentHarness.source;
+      profileTree = tree + "/profiles/${agentHarness.profile}";
+    in
+    if builtins.pathExists profileTree then profileTree else tree;
+  composedAgentSettings = {
+    claude = lib.recursiveUpdate (builtins.fromJSON (
+      builtins.readFile (agentSourceTree + "/claude/settings.json")
+    )) agentHarness.claude.settings;
+    codex = lib.recursiveUpdate (builtins.fromTOML (
+      builtins.readFile (agentSourceTree + "/codex/config.toml")
+    )) agentHarness.codex.settings;
+    antigravity = lib.recursiveUpdate (
+      if builtins.pathExists (agentSourceTree + "/antigravity/settings.json") then
+        builtins.fromJSON (builtins.readFile (agentSourceTree + "/antigravity/settings.json"))
+      else
+        { }
+    ) agentHarness.antigravity.settings;
+  };
+  codexSettings = composedAgentSettings.codex;
   lspmuxSocket = "${home.home.homeDirectory}/Library/Application Support/lspmux/lspmux.sock";
   serviceNames = config: builtins.attrNames config.launchd.agents;
   zedSettingLines = map lib.trim (lib.splitString "\n" (builtins.readFile ../zed/settings.json));
@@ -153,9 +176,37 @@ let
       touch "$out"
     '';
   nvimLogFile = "${home.xdg.stateHome}/agent-harness/nvim.log";
-  ghConfigDir = home.programs.agent-harness.github.agentToken.configDir;
-  claudeEnv = home.programs.agent-harness.claude.composedSettings.env;
-  codexEnv = home.programs.agent-harness.codex.composedSettings.shell_environment_policy.set;
+  # Agents keep the gh config dir they had under agent-harness; dotfiles sets GH_CONFIG_DIR to it for Claude and Codex.
+  ghConfigDir = "${home.home.homeDirectory}/.config/agent-harness/gh";
+  agentGithubTokenJob = host: host.launchd.agents.agent-github-token.config;
+  githubAppKey = "${home.home.homeDirectory}/.ssh/github_app.pem";
+  # A deny entry covers the key when it names the key or a directory above it, in any spelling the harnesses accept.
+  denyCoversGithubAppKey =
+    entry:
+    let
+      inner = lib.removeSuffix ")" (lib.removePrefix "read_file(" (lib.removePrefix "Read(" entry));
+      absolute =
+        if lib.hasPrefix "//" inner then
+          lib.removePrefix "/" inner
+        else if lib.hasPrefix "~/" inner then
+          "${home.home.homeDirectory}/${lib.removePrefix "~/" inner}"
+        else
+          inner;
+      path = lib.removeSuffix "/**" absolute;
+    in
+    path == githubAppKey || lib.hasPrefix "${path}/" githubAppKey;
+  anyDenyCoversGithubAppKey =
+    prefix: entries:
+    builtins.any denyCoversGithubAppKey (builtins.filter (lib.hasPrefix prefix) entries);
+  # Claude Code reads `Read(/path)` relative to the project; only `Read(//path)` is absolute.
+  claudeReadDenyCoversGithubAppKey =
+    entries:
+    anyDenyCoversGithubAppKey "Read(" (
+      builtins.filter (entry: !(lib.hasPrefix "Read(/" entry && !(lib.hasPrefix "Read(//" entry))) entries
+    );
+  claudeSettings = composedAgentSettings.claude;
+  claudeEnv = claudeSettings.env;
+  codexEnv = codexSettings.shell_environment_policy.set;
   # Forcing the derivation path evaluates the whole system without building it.
   evaluatesToDerivation =
     config:
@@ -301,6 +352,62 @@ in
         && (claudeEnv.GH_CONFIG_DIR or null) == ghConfigDir;
       agent-codex-env-managed-paths =
         (codexEnv.NVIM_LOG_FILE or null) == nvimLogFile && (codexEnv.GH_CONFIG_DIR or null) == ghConfigDir;
+      # Every rendered provider with a read-deny surface keeps the App key out of agents' reach.
+      github-app-key-covers-every-rendered-provider =
+        builtins.attrNames (
+          lib.filterAttrs (
+            _: provider: builtins.isAttrs provider && (provider.enable or false) && provider ? settings
+          ) (removeAttrs agentHarness [ "github" ])
+        ) == [
+          "antigravity"
+          "claude"
+          "codex"
+        ];
+      github-app-key-unreadable-by-claude =
+        claudeReadDenyCoversGithubAppKey (claudeSettings.permissions.deny or [ ])
+        && anyDenyCoversGithubAppKey "" (claudeSettings.sandbox.filesystem.denyRead or [ ]);
+      github-app-key-unreadable-by-codex =
+        let
+          profile = codexSettings.default_permissions or null;
+          filesystem = codexSettings.permissions.${profile}.filesystem or { };
+        in
+        profile != null
+        && builtins.any (name: filesystem.${name} == "deny" && denyCoversGithubAppKey name) (
+          builtins.attrNames filesystem
+        );
+      github-app-key-unreadable-by-antigravity = anyDenyCoversGithubAppKey "read_file(" (
+        composedAgentSettings.antigravity.permissions.deny or [ ]
+      );
+      # dotfiles mints the agents' GitHub App token; agent-harness only keeps a removal notice for its old option.
+      agent-harness-github-option-removed = !(builtins.tryEval agentHarness.github).success;
+      agent-github-token-job-on-both =
+        builtins.all
+          (
+            host:
+            let
+              job = agentGithubTokenJob host;
+            in
+            host.launchd.agents.agent-github-token.enable
+            &&
+              builtins.tail job.ProgramArguments == [
+                "5354507"
+                "${host.home.homeDirectory}/.ssh/github_app.pem"
+                ghConfigDir
+                "actions=read"
+                "contents=write"
+                "issues=write"
+                "metadata=read"
+                "pull_requests=write"
+              ]
+            && job.RunAtLoad
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      # Installation tokens live one hour; each run mints a new one, so several runs fit in that hour.
+      agent-github-token-refreshes-within-lifetime =
+        (agentGithubTokenJob home).StartInterval * 3 < 60 * 60;
       # Default-on telemetry and update checks stay off in login shells and in agents that skip .zshenv.
       telemetry-opt-outs-in-agent-envs =
         builtins.all (name: (claudeEnv.${name} or null) == telemetryOptOuts.${name}) (
@@ -400,7 +507,7 @@ in
       # Sandboxed agents cannot write ~/.local/state/nvim, so Neovim would drop nvim.log in the workspace.
       agent-nvim-log-in-writable-state =
         let
-          claude = home.programs.agent-harness.claude.composedSettings;
+          claude = claudeSettings;
         in
         claude.env.NVIM_LOG_FILE == nvimLogFile
         && builtins.elem "~/.local/state/agent-harness" claude.sandbox.filesystem.allowWrite;
@@ -807,6 +914,35 @@ in
             -d '{"username":"x","email":"x@example.com","password":"pw"}' "http://$ATUIN_HOST:$ATUIN_PORT/register")
           test "$code" = 400
           test -f server.db
+          touch $out
+        '';
+
+    # The Bats specification again, with the script limited to the tools the launchd job pins
+    # (curl stays faked), so a tool the job does not ship fails here instead of in launchd.
+    agent-github-token-script =
+      pkgs.runCommand "agent-github-token-script"
+        {
+          nativeBuildInputs = [
+            pkgs.bats
+            pkgs.coreutils
+            pkgs.findutils
+            pkgs.gnused
+            pkgs.jq
+            pkgs.openssl
+          ];
+          src = lib.fileset.toSource {
+            root = ../.;
+            fileset = lib.fileset.unions [
+              ../scripts/github-app-token
+              ../tests/github-app-token
+            ];
+          };
+          MINT_TOOLS_PATH = lib.makeBinPath (
+            builtins.filter (tool: tool != pkgs.curl) (import ./agent_github_token.nix pkgs).tools
+          );
+        }
+        ''
+          bats "$src/tests/github-app-token"
           touch $out
         '';
 

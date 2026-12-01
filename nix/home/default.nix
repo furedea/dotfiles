@@ -56,6 +56,26 @@ let
   adrCheckPackage = agent-config.packages.${system}.adr-check;
   lspmuxSocket = "${config.home.homeDirectory}/Library/Application Support/lspmux/lspmux.sock";
   nvimLogFile = "${config.xdg.stateHome}/agent-harness/nvim.log";
+  # Agents run gh from this config dir with a one-hour GitHub App token; GH_CONFIG_DIR below points here.
+  agentGithubToken = {
+    appId = 5354507;
+    privateKeyPath = "${config.home.homeDirectory}/.ssh/github_app.pem";
+    configDir = "${config.home.homeDirectory}/.config/agent-harness/gh";
+    # What agents use gh and git for: CI runs, pushes, Issues, PRs. New App permissions stay out until listed here.
+    permissions = [
+      "actions=read"
+      "contents=write"
+      "issues=write"
+      "metadata=read"
+      "pull_requests=write"
+    ];
+    # Each run mints a fresh token, so a quarter hour leaves three retries before the current one expires.
+    intervalSecs = 15 * 60;
+  };
+  mintGithubAppToken = pkgs.writeShellScript "mint_github_app_token" ''
+    export TOOLS_PATH=${lib.makeBinPath (import ../agent_github_token.nix pkgs).tools}
+    ${builtins.readFile ../../scripts/github-app-token/mint_github_app_token.sh}
+  '';
   # Agents started by launchd or T3 do not read .zshenv, so they receive the same opt-outs.
   telemetryOptOuts = {
     GH_TELEMETRY = "disabled";
@@ -606,8 +626,10 @@ in
         herdr = herdrHookBundle;
       };
       # Sandboxed Neovim cannot write ~/.local/state/nvim, so log into the writable hook state directory.
+      # gh reads the minted agent token from GH_CONFIG_DIR; the source cannot set it because these values do not expand ~.
       claude.settings.env = {
         NVIM_LOG_FILE = nvimLogFile;
+        GH_CONFIG_DIR = agentGithubToken.configDir;
         DISABLE_TELEMETRY = "1";
         DISABLE_ERROR_REPORTING = "1";
         DISABLE_FEEDBACK_COMMAND = "1";
@@ -617,6 +639,7 @@ in
       codex.settings = {
         shell_environment_policy.set = {
           NVIM_LOG_FILE = nvimLogFile;
+          GH_CONFIG_DIR = agentGithubToken.configDir;
         }
         // telemetryOptOuts;
         analytics.enabled = false;
@@ -624,15 +647,6 @@ in
         feedback.enabled = false;
         check_for_update_on_startup = false;
         features.daemon_auto_start = false;
-      };
-      # gh runs sandboxed with a one-hour token minted from this GitHub App; the key stays unreadable.
-      github.agentToken = {
-        enable = true;
-        source = "app";
-        app = {
-          id = 5354507;
-          privateKeyPath = "${config.home.homeDirectory}/.ssh/github_app.pem";
-        };
       };
     };
 
@@ -727,6 +741,24 @@ in
         ProcessType = "Background";
         RunAtLoad = true;
         StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/lspmux.log";
+      };
+    };
+    agent-github-token = {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          "${mintGithubAppToken}"
+          (toString agentGithubToken.appId)
+          agentGithubToken.privateKeyPath
+          agentGithubToken.configDir
+        ]
+        ++ agentGithubToken.permissions;
+        # launchd runs a missed interval once after wake.
+        StartInterval = agentGithubToken.intervalSecs;
+        RunAtLoad = true;
+        ProcessType = "Background";
+        StandardOutPath = "${config.home.homeDirectory}/Library/Logs/agent-github-token.log";
+        StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/agent-github-token.log";
       };
     };
   }
