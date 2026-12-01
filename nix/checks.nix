@@ -378,6 +378,19 @@ in
       github-app-key-unreadable-by-antigravity = anyDenyCoversGithubAppKey "read_file(" (
         composedAgentSettings.antigravity.permissions.deny or [ ]
       );
+      # The gh config dir holds the minted agent token and the gh guard trusts it, so no agent may write it.
+      agent-gh-config-unwritable-by-claude =
+        builtins.elem "Edit(~/.config/agent-harness/gh/**)" (claudeSettings.permissions.deny or [ ])
+        && builtins.elem "~/.config/agent-harness/gh" (claudeSettings.sandbox.filesystem.denyWrite or [ ]);
+      agent-gh-config-unwritable-by-codex =
+        let
+          profile = codexSettings.default_permissions or null;
+          filesystem = codexSettings.permissions.${profile}.filesystem or { };
+        in
+        profile != null && (filesystem."~/.config/agent-harness/gh" or null) == "read";
+      agent-gh-config-unwritable-by-antigravity = builtins.elem "write_file(~/.config/agent-harness/gh)" (
+        composedAgentSettings.antigravity.permissions.deny or [ ]
+      );
       # dotfiles mints the agents' GitHub App token; agent-harness only keeps a removal notice for its old option.
       agent-harness-github-option-removed = !(builtins.tryEval agentHarness.github).success;
       agent-github-token-job-on-both =
