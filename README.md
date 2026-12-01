@@ -183,7 +183,7 @@ hook bundle and composes it through the module's generic `hooks`
 boundary. Herdr comes from the pinned flake input.
 
 Agents run `gh` as a GitHub App, not as the owner. The `agent-github-token` launchd
-agent mints a one-hour installation token with a fixed permission list every 15 minutes, revoking the previous one, into
+agent mints a one-hour installation token with a fixed permission list every 15 minutes, revoking the one from two runs ago, into
 `~/.config/agent-harness/gh`, the directory dotfiles sets as `GH_CONFIG_DIR` for Claude Code and Codex
 ([ADR-0055](docs/adr/0055_mint_the_agent_github_token_in_dotfiles.md)); its log is
 `~/Library/Logs/agent-github-token.log`.

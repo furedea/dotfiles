@@ -18,11 +18,27 @@ setup() {
   PERMISSIONS=(contents=write issues=write)
 }
 
-function write_previous_hosts() {
+function write_hosts() {
+  local _file="$1"
+  local _token="$2"
   mkdir -p "$CONFIG_DIR"
   printf '%s\n' 'github.com:' '    users:' '        x-access-token:' \
-    '            oauth_token: previous-token' '    git_protocol: https' \
-    '    oauth_token: previous-token' '    user: x-access-token' >"$CONFIG_DIR/hosts.yml"
+    "            oauth_token: $_token" '    git_protocol: https' \
+    "    oauth_token: $_token" '    user: x-access-token' >"$CONFIG_DIR/$_file"
+}
+
+# The state after two earlier runs: the latest token in hosts.yml, the one before in hosts.previous.yml.
+function write_two_runs_of_hosts() {
+  write_hosts hosts.previous.yml oldest-token
+  write_hosts hosts.yml previous-token
+}
+
+function run_minting_token() {
+  FAKE_TOKEN_RESPONSE="{\"token\":\"$1\"}" "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
+}
+
+function revoke_requests() {
+  grep -lxF DELETE "$FAKE_LOG_DIR"/argv.* 2>/dev/null || true
 }
 
 function data_of_request() {
@@ -131,40 +147,56 @@ YAML
 }
 
 # ============================================================
-# Revoking the previous token
+# Revoking the token from two runs ago
 # ============================================================
 
-@test "the previous token is revoked with itself once the new hosts.yml is in place" {
-  write_previous_hosts
+@test "the first and second runs revoke nothing and the third revokes the first token" {
+  run_minting_token token-1
+  [ -z "$(revoke_requests)" ]
+
+  run_minting_token token-2
+  [ -z "$(revoke_requests)" ]
+
   export FAKE_HOSTS_SNAPSHOT="$BATS_TEST_TMPDIR/hosts-at-revoke"
-
-  run --separate-stderr "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
-
-  [ "$status" -eq 0 ]
-  [ "$(tail -n 1 "$FAKE_LOG_DIR/argv.3")" = "https://api.github.com/installation/token" ]
-  grep -qxF -- "DELETE" "$FAKE_LOG_DIR/argv.3"
-  grep -qxF "Authorization: Bearer previous-token" "$FAKE_LOG_DIR/stdin.3"
-  grep -qF "oauth_token: fake-installation-token" "$FAKE_HOSTS_SNAPSHOT"
+  run_minting_token token-3
+  [ "$(revoke_requests)" = "$FAKE_LOG_DIR/argv.7" ]
+  [ "$(tail -n 1 "$FAKE_LOG_DIR/argv.7")" = "https://api.github.com/installation/token" ]
+  grep -qxF "Authorization: Bearer token-1" "$FAKE_LOG_DIR/stdin.7"
+  grep -qF "oauth_token: token-3" "$FAKE_HOSTS_SNAPSHOT"
 }
 
-@test "the previous token stays off the command line and out of the output" {
-  write_previous_hosts
+@test "each run keeps the token it replaces in a private hosts.previous.yml" {
+  write_two_runs_of_hosts
 
-  run --separate-stderr "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
-
-  [ "$status" -eq 0 ]
-  run ! grep -qF previous-token "$FAKE_LOG_DIR/argv.3"
-  [[ "$output$stderr" != *previous-token* ]]
-}
-
-@test "without a previous hosts.yml nothing is revoked" {
   "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
 
-  [ ! -e "$FAKE_LOG_DIR/argv.3" ]
+  grep -qF "oauth_token: previous-token" "$CONFIG_DIR/hosts.previous.yml"
+  run ! grep -qF oldest-token "$CONFIG_DIR/hosts.previous.yml"
+  [ "$(file_mode "$CONFIG_DIR/hosts.previous.yml")" = "600" ]
+  [ -z "$(find "$CONFIG_DIR" -name 'hosts*.yml.*')" ]
 }
 
-@test "an already expired previous token is ignored quietly" {
-  write_previous_hosts
+@test "the token being replaced stays valid" {
+  write_two_runs_of_hosts
+
+  "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
+
+  run ! grep -qF previous-token "$FAKE_LOG_DIR/stdin.3"
+}
+
+@test "the revoked token stays off the command line and out of the output" {
+  write_two_runs_of_hosts
+
+  run --separate-stderr "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
+
+  [ "$status" -eq 0 ]
+  grep -qxF "Authorization: Bearer oldest-token" "$FAKE_LOG_DIR/stdin.3"
+  run ! grep -qF oldest-token "$FAKE_LOG_DIR/argv.3"
+  [[ "$output$stderr" != *oldest-token* ]]
+}
+
+@test "an already expired token is ignored quietly" {
+  write_two_runs_of_hosts
 
   run --separate-stderr env FAKE_REVOKE_STATUS=401 "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
 
@@ -173,18 +205,18 @@ YAML
 }
 
 @test "another revoke status is logged without any token, keeping the new hosts.yml" {
-  write_previous_hosts
+  write_two_runs_of_hosts
 
   run --separate-stderr env FAKE_REVOKE_STATUS=500 "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
 
   [ "$status" -eq 0 ]
   [[ "$stderr" == *"revoke"*"500"* ]]
-  [[ "$stderr" != *previous-token* && "$stderr" != *fake-installation-token* ]]
+  [[ "$stderr" != *-token* ]]
   grep -qF "oauth_token: fake-installation-token" "$CONFIG_DIR/hosts.yml"
 }
 
 @test "an unreachable revoke endpoint is logged, keeping the new hosts.yml" {
-  write_previous_hosts
+  write_two_runs_of_hosts
   export FAKE_FAIL_REVOKE=1
 
   run --separate-stderr "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
@@ -209,16 +241,18 @@ YAML
   [ ! -e "$FAKE_LOG_DIR/argv.2" ]
 }
 
-@test "a failed request keeps the existing hosts.yml and its token" {
-  write_previous_hosts
+@test "a failed request keeps both hosts files and revokes nothing" {
+  write_two_runs_of_hosts
   cp "$CONFIG_DIR/hosts.yml" "$BATS_TEST_TMPDIR/before"
+  cp "$CONFIG_DIR/hosts.previous.yml" "$BATS_TEST_TMPDIR/previous-before"
   export FAKE_FAIL_MINT=1
 
   run --separate-stderr "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
 
   [ "$status" -ne 0 ]
   cmp "$CONFIG_DIR/hosts.yml" "$BATS_TEST_TMPDIR/before"
-  [ -z "$(find "$CONFIG_DIR" -name 'hosts.yml.*')" ]
+  cmp "$CONFIG_DIR/hosts.previous.yml" "$BATS_TEST_TMPDIR/previous-before"
+  [ -z "$(find "$CONFIG_DIR" -name 'hosts*.yml.*')" ]
   [ ! -e "$FAKE_LOG_DIR/argv.3" ]
 }
 

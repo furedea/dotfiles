@@ -19,8 +19,10 @@ Description:
     Mint a one-hour installation access token for a GitHub App, limited to the given
     permissions, and write it as the gh login of CONFIG_DIR. The App must have exactly one
     installation. hosts.yml is replaced atomically with mode 0600; on any failure the current
-    hosts.yml stays. Once the new one is in place, the token of the previous hosts.yml is revoked
-    so only one stays live; a revoke failure is logged and does not fail the run. A missing
+    hosts.yml stays. The replaced hosts.yml is kept as hosts.previous.yml, so a gh started before
+    the run keeps a valid token until the next run. Once the new hosts.yml is in place, the token
+    hosts.previous.yml held, minted two runs ago, is revoked, so at most two stay live; a revoke
+    failure is logged and does not fail the run. A missing
     config.yml is written with version "1" so gh skips its multi-account migration. Nothing
     secret is printed.
 
@@ -58,11 +60,12 @@ function main() {
   _installation_id=$(single_installation_id "$_jwt")
   local _token
   _token=$(installation_token "$_jwt" "$_installation_id" "$_request")
-  local _previous_token
-  _previous_token=$(current_token "$_config_dir")
+  local _oldest_token _previous_token
+  _oldest_token=$(current_token "$_config_dir/hosts.previous.yml")
+  _previous_token=$(current_token "$_config_dir/hosts.yml")
   write_gh_config "$_config_dir" "$_token"
-  if [[ -n "$_previous_token" && "$_previous_token" != "$_token" ]]; then
-    revoke_token "$_previous_token"
+  if [[ -n "$_oldest_token" && "$_oldest_token" != "$_previous_token" && "$_oldest_token" != "$_token" ]]; then
+    revoke_token "$_oldest_token"
   fi
 }
 
@@ -126,15 +129,15 @@ function installation_token() {
 }
 
 function current_token() {
-  local _config_dir="$1"
+  local _hosts_file="$1"
   local _line
-  if [[ -f "$_config_dir/hosts.yml" ]]; then
+  if [[ -f "$_hosts_file" ]]; then
     while IFS= read -r _line || [[ -n "$_line" ]]; do
       if [[ "$_line" =~ ^\ *oauth_token:\ (.+)$ ]]; then
         printf '%s' "${BASH_REMATCH[1]}"
         return 0
       fi
-    done <"$_config_dir/hosts.yml"
+    done <"$_hosts_file"
   fi
 }
 
@@ -147,11 +150,11 @@ function revoke_token() {
       curl --silent --show-error --max-time 30 --request DELETE --header @- \
         --output /dev/null --write-out '%{http_code}' "$API_URL/installation/token"
   ); then
-    echo "mint_github_app_token: could not reach GitHub to revoke the previous token" >&2
+    echo "mint_github_app_token: could not reach GitHub to revoke the token from two runs ago" >&2
     return 0
   fi
   if [[ "$_status" != "204" && "$_status" != "401" ]]; then
-    echo "mint_github_app_token: failed to revoke the previous token (HTTP $_status)" >&2
+    echo "mint_github_app_token: failed to revoke the token from two runs ago (HTTP $_status)" >&2
   fi
 }
 
@@ -183,11 +186,20 @@ function write_gh_config() {
   if [[ ! -e "$_config_dir/config.yml" ]]; then
     printf 'version: "1"\n' >"$_config_dir/config.yml"
   fi
+  if [[ -f "$_config_dir/hosts.yml" ]]; then
+    replace_file "$_config_dir/hosts.previous.yml" <"$_config_dir/hosts.yml"
+  fi
+  hosts_yml "$_token" | replace_file "$_config_dir/hosts.yml"
+}
+
+# Readers see the old or the new file, never a partial one.
+function replace_file() {
+  local _file="$1"
   local _temporary
-  _temporary=$(mktemp "$_config_dir/hosts.yml.XXXXXX")
+  _temporary=$(mktemp "$_file.XXXXXX")
   trap 'rm -f "$_temporary"' EXIT
-  hosts_yml "$_token" >"$_temporary"
-  mv -f "$_temporary" "$_config_dir/hosts.yml"
+  cat >"$_temporary"
+  mv -f "$_temporary" "$_file"
   trap - EXIT
 }
 
