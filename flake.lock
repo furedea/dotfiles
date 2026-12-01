@@ -13,11 +13,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795888717,
-        "narHash": "sha256-FjS7wnHjJmBzGe0DSe1zaESKBpiDb7vx8szYo0g6lbs=",
+        "lastModified": 1796092714,
+        "narHash": "sha256-6aYxLzfeHESmFbJAb5VwJo4DXlqcCdr0qlIohuuHFlo=",
         "owner": "furedea",
         "repo": "agent-config",
-        "rev": "ac335bef3274da70b483cc28fb41a400d89f7d6b",
+        "rev": "4ea20755e1929ff63e391e66d7f04d02d611fdfa",
         "type": "github"
       },
       "original": {
@@ -37,11 +37,11 @@
         "nixpkgs-unstable": "nixpkgs-unstable"
       },
       "locked": {
-        "lastModified": 1795779045,
-        "narHash": "sha256-1pcooL/L4v0DRu+U7OGMHw8fdVO9IWHYtkJfQwNpNkk=",
+        "lastModified": 1796091441,
+        "narHash": "sha256-BJXL82fDfBbKv6DnAtG3Pz/rDWh5NSacOTPN8A9qpwQ=",
         "owner": "furedea",
         "repo": "agent-harness",
-        "rev": "2008c43b46047b8b8b3a37de4a7df1626cd1d9ce",
+        "rev": "249aeacacade0a9a526149fa95ad22cd6fe6ff40",
         "type": "github"
       },
       "original": {
