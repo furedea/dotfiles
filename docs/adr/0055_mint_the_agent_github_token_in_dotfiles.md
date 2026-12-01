@@ -35,9 +35,11 @@ configuration already ships, without a new dependency or a frozen agent-harness.
     `contents:write`, `issues:write`, `metadata:read`, `pull_requests:write`), so a permission
     later added to the App does not reach agents until dotfiles lists it. Repositories are not
     narrowed: the installation covers all of the owner's repositories and agents work across them.
-- After the new `hosts.yml` is in place, the previous token is revoked with itself
-    (`DELETE /installation/token`), so at most one agent token is live per Mac; a 401 means it
-    already expired, and other failures are logged without failing the run.
+- Each run keeps the `hosts.yml` it replaces as `hosts.previous.yml` (mode 0600, same directory,
+    replaced atomically). After the new `hosts.yml` is in place, the token `hosts.previous.yml`
+    held, minted two runs ago, is revoked with itself (`DELETE /installation/token`), so at most two
+    agent tokens are live per Mac; a 401 means it already expired, and other failures are logged
+    without failing the run.
 - The config dir stays `~/.config/agent-harness/gh`, so the agents' `GH_CONFIG_DIR`, which dotfiles sets, and the
     sandbox rules that keep the key unreadable apply unchanged. `nix/checks.nix` requires every
     provider that agent-harness renders to deny reading the key.
@@ -46,11 +48,14 @@ configuration already ships, without a new dependency or a frozen agent-harness.
 
 - Good, because agent-harness carries no credential code, and the token flow is visible in one
     script with its own Bats specification.
-- Good, because no state file is needed: every run is a full mint.
-- Good, because a leaked token is useful for at most the 15 minutes until the next run revokes it.
-- Bad, because a `gh` process keeps the token it read at start, so one that outlives the next
-    run (a `gh run watch` that began just before it) gets 401 and must be restarted; the owner
-    chose at most one live token over that overlap.
+- Good, because every run is a full mint; the only state is the previous `hosts.yml`, kept next
+    to the current one.
+- Good, because a `gh` process keeps the token it read at start, and that token stays valid
+    through the next run, so a `gh run watch` that began just before a run keeps working for at
+    least 15 more minutes.
+- Bad, because two tokens are live at once, and a leaked token stays useful for up to 30 minutes
+    until the second run after it revokes it, instead of 15; the owner chose that overlap over
+    cutting off long `gh` processes.
 - Bad, because GitHub sees four mint and four revoke requests an hour per Mac instead of about
     one mint.
 - Bad, because the gh config dir keeps the `agent-harness` name, which no longer owns it; renaming
