@@ -198,11 +198,10 @@ function existing_protected_paths() {
   done < <(git_metadata_dirs "$_git_dir")
 }
 
+# The policy with the launch directory $1 and the Git directory $2 (or empty) as write roots, and the
+# JSON array $3 of exact paths added to the write denies.
 function compose_settings() {
-  local _launch_dir="$1"
-  local _git_dir="$2"
-  local _exact_denies="$3"
-  jq --arg launch_dir "$_launch_dir" --arg git_dir "$_git_dir" --argjson exact_denies "$_exact_denies" '
+  jq --arg launch_dir "$1" --arg git_dir "$2" --argjson exact_denies "$3" '
     .filesystem.allowWrite += [$launch_dir]
     # Repositories below the launch directory, wherever it is: srt adds only the hooks and config of
     # a .git it finds there, not those of submodules and worktrees.
