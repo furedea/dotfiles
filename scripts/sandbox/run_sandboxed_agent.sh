@@ -32,6 +32,9 @@ readonly REQUIRED_DENY_WRITE='[
 # Write roots that would cover the home directory or everything.
 readonly FORBIDDEN_ALLOW_WRITE='["/","/Users","~","~/"]'
 
+# Directories no agent may be launched from, besides every path in the two lists above.
+readonly PROTECTED_LAUNCH_DIRS='["~/.config/git","~/Library/LaunchAgents"]'
+
 function fail() {
   printf '%s: sandbox not started: %s\n' "$AGENT_NAME" "$*" >&2
   exit 1
@@ -56,6 +59,24 @@ function require_narrow_launch_dir() {
   local _home
   _home="$(cd "$HOME" && pwd -P)" || fail "the home directory is not accessible: $HOME"
   [[ "$_home/" != "${_dir%/}/"* ]] || fail "refusing to run in $_dir, which is or contains the home directory"
+}
+
+# A launch directory that is, lies inside, or holds a protected path would make that path writable
+# even though only the paths in the lists below are denied: ~/.ssh would take authorized_keys,
+# ~/.config the gh login and the global Git hooks, ~/Library/LaunchAgents a login item.
+function require_unprotected_launch_dir() {
+  local _dir="${1%/}/"
+  local _home
+  _home="$(cd "$HOME" && pwd -P)"
+  local _protected
+  while IFS= read -r _protected; do
+    [[ "$_protected" != *'*'* ]] || continue
+    # The lists spell the home directory as a literal tilde, as srt reads it.
+    # shellcheck disable=SC2088
+    [[ "$_protected" != "~/"* ]] || _protected="$_home/${_protected#"~/"}"
+    [[ "$_dir" != "${_protected%/}/"* && "${_protected%/}/" != "$_dir"* ]] ||
+      fail "refusing to run in ${_dir%/}, which is, holds, or lies inside the protected path $_protected"
+  done < <(jq -r '.[]' <<<"$REQUIRED_DENY_READ$REQUIRED_DENY_WRITE$PROTECTED_LAUNCH_DIRS")
 }
 
 # Empty outside a repository. In a linked worktree this is the primary checkout's .git, where
@@ -118,6 +139,7 @@ function main() {
   local _launch_dir
   _launch_dir="$(pwd -P)"
   require_narrow_launch_dir "$_launch_dir"
+  require_unprotected_launch_dir "$_launch_dir"
   require_plain_path "the launch directory" "$_launch_dir"
   local _git_dir
   _git_dir="$(git_common_dir)"

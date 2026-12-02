@@ -46,8 +46,11 @@ wrapping it whole is the only method used for it.
 - Before srt starts, the script checks the composed settings and refuses to launch, with a
     non-zero exit, when the policy is not valid JSON, a list is missing, filesystem enforcement is
     disabled, the credential read-denies or the Git and hook-state write-denies are absent, a write
-    root covers the home directory or `/`, or the launch directory is, or holds, the home
-    directory. srt 0.0.83 already refuses a malformed settings file instead of running with its
+    root covers the home directory or `/`, or the launch directory is or holds the home directory.
+    It also refuses a launch directory that is, holds, or lies inside a protected path (every
+    required deny, plus `~/.config/git` and `~/Library/LaunchAgents`), because the launch
+    directory becomes a write root: `~/.ssh` would take `authorized_keys`, and `~/.config` the
+    `gh` login. srt 0.0.83 already refuses a malformed settings file instead of running with its
     defaults; the script's check also rejects a well-formed policy that dropped a protection.
 - Model credentials such as `~/.pi/agent/auth.json` stay readable: the agent itself reads them.
 

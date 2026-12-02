@@ -1035,12 +1035,13 @@ in
           "dsh"
           "pi"
         ]
+        # A raw pi or dsh package (no launcher script text) would shadow or collide with its launcher.
         &&
-          builtins.length (
-            builtins.filter (
-              package: builtins.elem (package.pname or "") [ "pi-coding-agent" ]
-            ) home.home.packages
-          ) == 0
+          builtins.filter (
+            package:
+            builtins.elem (package.pname or package.name or "") (sandboxedAgentNames ++ [ "pi-coding-agent" ])
+            && !(package ? text)
+          ) home.home.packages == [ ]
         && builtins.all (
           name:
           let

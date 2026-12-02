@@ -236,6 +236,28 @@ function assert_not_started() {
   assert_not_started
 }
 
+@test "a launch directory that is, holds, or lies inside a protected path stops the launch" {
+  local _dir
+  for _dir in .ssh .config .config/gh .config/gh/nested .config/git .local/state .local/state/agent-harness/audit Library/LaunchAgents; do
+    mkdir -p "$HOME/$_dir"
+
+    run_launcher_in "$HOME/$_dir"
+
+    assert_not_started
+    [[ "$stderr" == *"protected path"* ]]
+  done
+}
+
+@test "a launch directory beside the protected paths is accepted" {
+  mkdir -p "$HOME/.config/other" "$HOME/.local/share"
+
+  run_launcher_in "$HOME/.config/other"
+  [ "$status" -eq 0 ]
+
+  run_launcher_in "$HOME/.local/share"
+  [ "$status" -eq 0 ]
+}
+
 @test "a launch directory whose name holds a glob character stops the launch" {
   mkdir "$WORK/[wip]"
 
