@@ -334,6 +334,41 @@ function settings_are_sound() {
   ' >/dev/null
 }
 
+# The JSON array of the paths denied by their exact path for the Git directory $1 (or empty). One walk
+# of the git directory serves every enumeration, and a failure of find stops the launch here.
+function exact_denies_json() {
+  local _git_dir="$1"
+  local _head_files=""
+  if [[ -n "$_git_dir" ]]; then
+    _head_files="$(list_head_files "$_git_dir" | tr '\0' '\001')" ||
+      fail "the git directory could not be searched: $_git_dir"
+  fi
+  local -a _paths
+  mapfile -d '' -t _paths < <(existing_protected_paths "$_git_dir" "$_head_files")
+  local _path
+  for _path in "${_paths[@]}"; do
+    require_plain_path "a protected path" "$_path"
+  done
+  if ((${#_paths[@]} > 0)); then
+    printf '%s\0' "${_paths[@]}" | json_array_of_paths
+  else
+    printf '[]\n'
+  fi
+}
+
+# Replaces the launcher with srt, which reads the settings file $1 through a descriptor opened before
+# the file is removed, so nothing is left behind and signals reach srt and the agent directly. The
+# arguments need no quoting: after "--", srt 0.0.83 single-quotes each one (dist/cli.js,
+# quote(commandArgs)) before its own bash -c, so they reach the agent as given.
+# tests/sandbox/enforcement.bats checks that.
+function exec_srt() {
+  local _settings_fd
+  exec {_settings_fd}<"$1"
+  rm -f "$1"
+  shift
+  PATH="$CALLER_PATH" exec "$SRT_BIN" --settings "/dev/fd/$_settings_fd" -- "$AGENT_BIN" "$@"
+}
+
 function main() {
   require_executable "the agent" "$AGENT_BIN"
   require_executable srt "$SRT_BIN"
@@ -348,37 +383,15 @@ function main() {
   _git_dir="$(git_common_dir)"
   require_plain_path "the Git directory" "$_git_dir"
   require_git_inspectable "$_git_dir"
-  # One walk of the git directory serves every enumeration; a failure of find stops the launch here.
-  local _head_files=""
-  if [[ -n "$_git_dir" ]]; then
-    _head_files="$(list_head_files "$_git_dir" | tr '\0' '\001')" ||
-      fail "the git directory could not be searched: $_git_dir"
-  fi
-  local -a _exact_deny_list
-  mapfile -d '' -t _exact_deny_list < <(existing_protected_paths "$_git_dir" "$_head_files")
-  local _exact_deny
-  for _exact_deny in "${_exact_deny_list[@]}"; do
-    require_plain_path "a protected path" "$_exact_deny"
-  done
-  local _exact_denies="[]"
-  if ((${#_exact_deny_list[@]} > 0)); then
-    _exact_denies="$(printf '%s\0' "${_exact_deny_list[@]}" | json_array_of_paths)"
-  fi
+  local _exact_denies
+  _exact_denies="$(exact_denies_json "$_git_dir")"
 
   local _settings
   _settings="$(mktemp "${TMPDIR:-/tmp}/sandbox-settings.XXXXXX")"
   trap 'rm -f "$_settings"' EXIT
   compose_settings "$_launch_dir" "$_git_dir" "$_exact_denies" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
   settings_are_sound <"$_settings" || fail "policy lacks a required protection or is malformed: $POLICY"
-
-  # srt reads the settings through a descriptor that is opened before the file is removed, so nothing is
-  # left behind and the launcher can exec srt: signals reach srt and the agent directly. The arguments
-  # need no quoting: after "--", srt 0.0.83 single-quotes each one (dist/cli.js, quote(commandArgs))
-  # before its own bash -c, so they reach the agent as given. tests/sandbox/enforcement.bats checks that.
-  local _settings_fd
-  exec {_settings_fd}<"$_settings"
-  rm -f "$_settings"
-  PATH="$CALLER_PATH" exec "$SRT_BIN" --settings "/dev/fd/$_settings_fd" -- "$AGENT_BIN" "$@"
+  exec_srt "$_settings" "$@"
 }
 
 main "$@"
