@@ -185,31 +185,47 @@ function existing_single_star_matches() {
   shopt -u nullglob
 }
 
+# The path a git configuration entry ("key\nvalue") names, with a leading ~/ expanded: the value of
+# core.hooksPath and core.fsmonitor in any form, or the first word of any other value that starts
+# like a path. Fails for an entry that names none. Git expands a leading ~/ in a path value itself,
+# so the literal tilde is meant.
+# shellcheck disable=SC2088
+function configured_path() {
+  local _key="${1%%$'\n'*}"
+  local _word="${1#*$'\n'}"
+  _word="${_word%% *}"
+  case "${_key,,}" in
+    core.hookspath | core.fsmonitor) ;;
+    *) [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == "~/"* ]] || return 1 ;;
+  esac
+  if [[ "$_word" == "~/"* ]]; then
+    printf '%s/%s\n' "$(cd "$HOME" && pwd -P)" "${_word#"~/"}"
+  else
+    printf '%s\n' "$_word"
+  fi
+}
+
+# The resolved path of $2 (relative to the directory $1), when it exists inside the launch directory.
+function resolved_inside_launch_dir() {
+  local _path="$2"
+  [[ "$_path" == /* ]] || _path="$1/$_path"
+  [[ -e "$_path" ]] || return 1
+  _path="$(cd "$(dirname "$_path")" && printf '%s/%s' "$(pwd -P)" "$(basename "$_path")")" || return 1
+  [[ "$_path" == "$(pwd -P)"/* ]] || return 1
+  printf '%s\n' "$_path"
+}
+
 # The files and directories inside the launch directory that the Git configuration makes git run or
 # read: the core.hooksPath directory, the core.fsmonitor command, and any other value whose first
 # word is a path (a pager, a filter, an included config). They are inside the write root, so an agent
 # could rewrite them and have the next unsandboxed git command run its code. NUL-separated.
-# Git expands a leading ~/ in a path value itself, so the literal tilde is meant.
-# shellcheck disable=SC2088
 function configured_command_paths() {
-  local _top _launch_dir _home _entry _key _value _word _path
+  local _top
   _top="$(git rev-parse --show-toplevel)"
-  _launch_dir="$(pwd -P)"
-  _home="$(cd "$HOME" && pwd -P)"
+  local _entry _word _path
   while IFS= read -r -d '' _entry; do
-    _key="${_entry%%$'\n'*}"
-    _value="${_entry#*$'\n'}"
-    _word="${_value%% *}"
-    case "${_key,,}" in
-      core.hookspath | core.fsmonitor) ;;
-      *) [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == "~/"* ]] || continue ;;
-    esac
-    [[ "$_word" != "~/"* ]] || _word="$_home/${_word#"~/"}"
-    [[ "$_word" == /* ]] || _word="$_top/$_word"
-    # Only what exists and resolves inside the launch directory: the rest is not writable anyway.
-    [[ -e "$_word" ]] || continue
-    _path="$(cd "$(dirname "$_word")" && printf '%s/%s' "$(pwd -P)" "$(basename "$_word")")" || continue
-    [[ "$_path" == "$_launch_dir"/* ]] || continue
+    _word="$(configured_path "$_entry")" || continue
+    _path="$(resolved_inside_launch_dir "$_top" "$_word")" || continue
     printf '%s\0' "$_path"
   done < <(git config --list -z)
 }
