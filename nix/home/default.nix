@@ -268,7 +268,6 @@ let
 in
 {
   imports = [
-    ./herdr_app_settings.nix
     ./t3_settings.nix
   ];
 
