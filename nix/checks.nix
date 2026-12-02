@@ -217,6 +217,11 @@ let
     command = "thread.stop";
     when = "turnRunning && !terminalFocus";
   };
+  t3MaximizeRule = {
+    key = "mod+alt+m";
+    command = "rightPanel.toggleMaximized";
+    when = "rightPanelOpen";
+  };
   t3UnrelatedRule = {
     key = "mod+b";
     command = "sidebar.toggle";
@@ -283,6 +288,10 @@ let
           command = "thread.stop";
         }
         t3StopRule
+        {
+          key = "mod+shift+m";
+          command = "rightPanel.toggleMaximized";
+        }
       ]
     );
     serverSettings = builtins.toJSON {
@@ -317,6 +326,7 @@ let
     mbpKeybindings = builtins.toJSON [
       t3UnrelatedRule
       t3StopRule
+      t3MaximizeRule
     ];
     mbpServerSettings = builtins.toJSON (
       t3ManagedServerSettings
@@ -340,7 +350,10 @@ let
       }
     );
     mbpDesktopSettings = builtins.toJSON { localEnvironmentEnabled = false; };
-    mbaKeybindings = builtins.toJSON [ t3StopRule ];
+    mbaKeybindings = builtins.toJSON [
+      t3StopRule
+      t3MaximizeRule
+    ];
   };
 in
 {

@@ -14,14 +14,25 @@ let
   '';
   # Deep merge: nested objects such as storageCleanup keep their unmanaged keys.
   mergeObject = "(. // {}) * $managed";
-  # Exactly one thread.stop rule: drop the others so a key rebound in the UI returns.
-  replaceStopRule = ''[(. // [])[] | select(.command != "thread.stop")] + [$managed]'';
+  # Exactly the managed rules for their commands: drop the others so a key rebound in the UI
+  # returns. Rules for any other command stay as the UI left them.
+  replaceManagedRules = ''
+    ($managed | map(.command)) as $commands
+      | [(. // [])[] | select(.command as $command | $commands | index($command) | not)] + $managed
+  '';
 
-  stopRule = {
-    key = "ctrl+c";
-    command = "thread.stop";
-    when = "turnRunning && !terminalFocus";
-  };
+  keybindings = [
+    {
+      key = "ctrl+c";
+      command = "thread.stop";
+      when = "turnRunning && !terminalFocus";
+    }
+    {
+      key = "mod+alt+m";
+      command = "rightPanel.toggleMaximized";
+      when = "rightPanelOpen";
+    }
+  ];
   # The desktop app's own settings, read when its window opens.
   clientSettings = {
     notificationMode = "notifications-and-sound";
@@ -97,7 +108,7 @@ in
         ''
           t3Userdata="$HOME/.t3/userdata"
         ''
-        (merge "keybindings.json" replaceStopRule stopRule)
+        (merge "keybindings.json" replaceManagedRules keybindings)
         (merge "client-settings.json" mergeObject clientSettings)
       ]
       ++ lib.optionals enableT3Service [
