@@ -1,6 +1,8 @@
 ---
-status: proposed
+status: rejected
 date: 2026-11-28
+amended:
+  - "2026-12-02: rejected; the Herdr app was removed because T3 Code stays the main client"
 related: [ADR-0045, ADR-0046, ADR-0048]
 ---
 
@@ -36,3 +38,8 @@ the telemetry switch must be declared from the first launch.
 - Bad, because a change in the settings key upstream would silently re-enable the report; the hosts
     block still stops it.
 - Removing T3 Code later needs its own decision and supersedes ADR-0045 to ADR-0048.
+
+### Rejection
+
+The owner kept T3 Code as the main client and dropped the Herdr app, so its cask, settings merge,
+and telemetry host entry were removed. The Herdr terminal UI stays.

@@ -17,8 +17,7 @@ let
   tinycast = import ./tinycast_preferences.nix { inherit lib; };
   t3Policy = t3Telemetry.policyJson pkgs;
   # Telemetry endpoints of apps: PostHog cloud ingestion (embedded in Homerow),
-  # the Nani favicon proxy f.kiok.jp, which receives the origin of viewed pages, and the
-  # Herdr app's daily usage report.
+  # and the Nani favicon proxy f.kiok.jp, which receives the origin of viewed pages.
   appTelemetryHosts = [
     "us.i.posthog.com"
     "us-assets.i.posthog.com"
@@ -26,7 +25,6 @@ let
     "eu-assets.i.posthog.com"
     "app.posthog.com"
     "f.kiok.jp"
-    "telemetry.herdr.dev"
   ];
   updateHostsBlock = pkgs.writeShellScript "update_hosts_block" ''
     export TOOLS_PATH=${lib.makeBinPath [ pkgs.coreutils ]}
@@ -422,7 +420,6 @@ in
       "font-jetbrains-mono"
       "ghostty"
       "google-chrome"
-      "herdr-app"
       "homerow"
       "karabiner-elements"
       "mactex"
