@@ -1,4 +1,5 @@
-readonly REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+readonly REPO_ROOT
 export REPO_ROOT
 
 # A policy as the Nix module renders it, cut down to what the launcher checks.
