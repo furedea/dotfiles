@@ -107,6 +107,18 @@ let
     &&
       (tinycast."hotkey.app.${bundleId}" or null)
       == ''{"combo":{"_0":{"carbonKeyCode":${toString keyCode},"carbonModifiers":2048}}}'';
+  tinycastUnmanagedKeys = [
+    "AppleLanguages"
+    "AppleShowScrollBars"
+    "NSNavPanelExpandedSizeForOpenMode"
+    "NSOSPLastRootDirectory"
+    "aiDefaultModel"
+    "boundQuicklinkIDs"
+  ];
+  tinycastUnmanagedKeyPrefixes = [
+    "NSStatusItem"
+    "NSWindow Frame"
+  ];
   tinycastManagesStableSettingsOnly =
     host:
     let
@@ -117,11 +129,11 @@ let
     # The retired T3 Code bundle ID neither stays bound nor keeps a hotkey.
     && !(builtins.elem oldT3BundleId (tinycast.boundAppBundleIDs or [ ]))
     && !(tinycast ? "hotkey.app.${oldT3BundleId}")
-    # Window frames, binary values and the Quicklinks sqlite stay with the app.
-    && !(tinycast ? NSOSPLastRootDirectory)
-    && !(tinycast ? aiDefaultModel)
-    && !(tinycast ? boundQuicklinkIDs)
-    && !(lib.any (lib.hasPrefix "NSWindow Frame") (builtins.attrNames tinycast));
+    # Window frames, panel state, binary values and the Quicklinks sqlite stay with the app.
+    && !(lib.any (key: builtins.hasAttr key tinycast) tinycastUnmanagedKeys)
+    && !(lib.any (key: lib.any (prefix: lib.hasPrefix prefix key) tinycastUnmanagedKeyPrefixes) (
+      builtins.attrNames tinycast
+    ));
   t3SetenvAgent = host: host.home-manager.users.kaito.launchd.agents.t3-telemetry-off.config;
   t3ServicePath = lib.splitString ":" t3Service.EnvironmentVariables.PATH;
   t3ServiceState = "${mbpHome.home.homeDirectory}/.t3";
