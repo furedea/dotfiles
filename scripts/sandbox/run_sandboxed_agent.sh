@@ -131,17 +131,20 @@ function json_array_of_paths() {
 # directory that a * or ** matched. Renaming one aside and moving a planted copy into its place would
 # replace the protected file, so every directory that exists now gets exact denies instead.
 #
-# The git directories of worktrees and submodules under $1: a directory with a HEAD that has an
-# objects directory (a module) or a commondir file (a worktree), NUL-separated.
+# The git directories of worktrees and submodules under $1, from the HEAD files $2 found there
+# (\001-separated): a directory with a HEAD that has an objects directory (a module) or a commondir
+# file (a worktree), NUL-separated.
 function git_metadata_dirs() {
   local _head _dir
-  while IFS= read -r -d '' _head; do
+  local -a _heads
+  mapfile -d $'\001' -t _heads < <(printf '%s' "$2")
+  for _head in "${_heads[@]}"; do
     _dir="${_head%/HEAD}"
     [[ "$_dir" != "$1" ]] || continue
     if [[ -d "$_dir/objects" || -f "$_dir/commondir" ]]; then
       printf '%s\0' "$_dir"
     fi
-  done < <(list_head_files "$1")
+  done
 }
 
 # Nothing is pruned: a submodule may be named objects, refs, logs, or lfs, as a directory of any
@@ -162,7 +165,6 @@ function require_git_inspectable() {
     fail "git could not find the work tree: $_error"
   git config --list -z >/dev/null || fail "git could not read its configuration"
   submodule_pointer_files "$(pwd -P)" >/dev/null || fail "git could not list the submodules of the repository"
-  list_head_files "$_git_dir" >/dev/null || fail "the git directory could not be searched: $_git_dir"
 }
 
 # The paths a single-* write deny of the policy matches now, NUL-separated (a ~ is the home directory).
@@ -233,6 +235,7 @@ function configured_command_paths() {
 # Everything that is denied by its exact path because it exists at launch, NUL-separated.
 function existing_protected_paths() {
   local _git_dir="$1"
+  local _head_files="$2"
   local _meta_dir _name
   git_pointer_files
   existing_single_star_matches
@@ -242,7 +245,7 @@ function existing_protected_paths() {
     for _name in hooks config config.worktree commondir gitdir; do
       printf '%s\0' "$_meta_dir/$_name"
     done
-  done < <(git_metadata_dirs "$_git_dir")
+  done < <(git_metadata_dirs "$_git_dir" "$_head_files")
 }
 
 # The policy with the launch directory $1 and the Git directory $2 (or empty) as write roots, and the
@@ -345,8 +348,14 @@ function main() {
   _git_dir="$(git_common_dir)"
   require_plain_path "the Git directory" "$_git_dir"
   require_git_inspectable "$_git_dir"
+  # One walk of the git directory serves every enumeration; a failure of find stops the launch here.
+  local _head_files=""
+  if [[ -n "$_git_dir" ]]; then
+    _head_files="$(list_head_files "$_git_dir" | tr '\0' '\001')" ||
+      fail "the git directory could not be searched: $_git_dir"
+  fi
   local -a _exact_deny_list
-  mapfile -d '' -t _exact_deny_list < <(existing_protected_paths "$_git_dir")
+  mapfile -d '' -t _exact_deny_list < <(existing_protected_paths "$_git_dir" "$_head_files")
   local _exact_deny
   for _exact_deny in "${_exact_deny_list[@]}"; do
     require_plain_path "a protected path" "$_exact_deny"
