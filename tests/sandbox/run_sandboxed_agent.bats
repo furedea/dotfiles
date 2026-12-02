@@ -137,7 +137,7 @@ function assert_not_started() {
 }
 
 @test "a git failure other than not being in a repository stops the launch" {
-  EXTRA_TOOLS_DIR="$BATS_TEST_TMPDIR/fakebin"
+  local -r EXTRA_TOOLS_DIR="$BATS_TEST_TMPDIR/fakebin"
   mkdir "$EXTRA_TOOLS_DIR"
   printf '#!/usr/bin/env bash\necho "fatal: detected dubious ownership in repository at /x" >&2\nexit 128\n' \
     >|"$EXTRA_TOOLS_DIR/git"
