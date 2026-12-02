@@ -1,0 +1,247 @@
+#!/usr/bin/env bats
+# Executable specifications for the launcher that runs pi and dsh, with every child process, inside srt.
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  load test-helper/setup
+  SCRIPT="$REPO_ROOT/scripts/sandbox/run_sandboxed_agent.sh"
+  AGENT_STUB="$BATS_TEST_TMPDIR/agent"
+  SRT_STUB="$BATS_TEST_TMPDIR/srt"
+  POLICY="$BATS_TEST_TMPDIR/policy.json"
+  WORK="$BATS_TEST_TMPDIR/work"
+  export FAKE_LOG_DIR="$BATS_TEST_TMPDIR/log"
+  mkdir -p "$WORK" "$FAKE_LOG_DIR"
+  WORK="$(cd "$WORK" && pwd -P)"
+  create_fakes
+  write_policy "$POLICY"
+  # A home directory of its own keeps the tests independent of where the suite runs.
+  export HOME="$BATS_TEST_TMPDIR/home"
+  mkdir -p "$HOME"
+  CALLER_PATH="$PATH"
+}
+
+function run_launcher() {
+  run --separate-stderr env \
+    SANDBOX_AGENT_NAME=pi \
+    SANDBOX_AGENT_BIN="$AGENT_STUB" \
+    SANDBOX_POLICY="$POLICY" \
+    SANDBOX_SRT_BIN="$SRT_STUB" \
+    SANDBOX_TOOLS_PATH="$(dirname "$(command -v jq)"):$(dirname "$(command -v git)"):/usr/bin:/bin" \
+    bash "$SCRIPT" "$@"
+}
+
+function run_launcher_in() {
+  cd "$1" || return 1
+  shift
+  run_launcher "$@"
+}
+
+function settings() {
+  jq -r "$1" "$FAKE_LOG_DIR/settings.json"
+}
+
+function assert_not_started() {
+  [ "$status" -ne 0 ]
+  [ ! -e "$FAKE_LOG_DIR/settings.json" ]
+  [[ "$stderr" == *"sandbox not started"* ]]
+}
+
+@test "the agent runs under srt with the arguments it was given" {
+  run_launcher_in "$WORK" -c --help "two words" -- -d
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '%s\n' -c --help "two words" -- -d)" ]
+  [ -e "$FAKE_LOG_DIR/settings.json" ]
+}
+
+@test "the exit status of the agent is the exit status of the launcher" {
+  printf '#!/usr/bin/env bash\nexit 7\n' >|"$AGENT_STUB"
+
+  run_launcher_in "$WORK"
+
+  [ "$status" -eq 7 ]
+}
+
+@test "the generated settings file is removed when the agent exits" {
+  run_launcher_in "$WORK"
+
+  [ ! -e "$(cat "$FAKE_LOG_DIR/settings_path")" ]
+}
+
+@test "the agent sees the PATH of the caller, not the launcher tools" {
+  run_launcher_in "$WORK"
+
+  [ "$(cat "$FAKE_LOG_DIR/agent_path")" = "$CALLER_PATH" ]
+}
+
+@test "the launch directory is writable and the declared lists are kept" {
+  run_launcher_in "$WORK"
+
+  [ "$(settings '.filesystem.allowWrite | index("'"$WORK"'") != null')" = true ]
+  [ "$(settings '.filesystem.allowWrite | index("~/.pi") != null')" = true ]
+  [ "$(settings '.filesystem.denyRead | index("~/.ssh") != null')" = true ]
+  [ "$(settings '.network.allowedDomains | index("api.openai.com") != null')" = true ]
+}
+
+@test "outside a repository no Git directory is added" {
+  run_launcher_in "$WORK"
+
+  [ "$(settings '.filesystem.allowWrite | map(select(endswith(".git"))) | length')" = 0 ]
+}
+
+@test "in a linked worktree the primary .git is writable but its hooks and config are not" {
+  create_linked_worktree
+
+  run_launcher_in "$LINKED"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.allowWrite | index("'"$LINKED"'") != null')" = true ]
+  [ "$(settings '.filesystem.allowWrite | index("'"$PRIMARY"'/.git") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$PRIMARY"'/.git/hooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$PRIMARY"'/.git/config") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$PRIMARY"'/.git/worktrees/*/config.worktree") != null')" = true ]
+}
+
+@test "from a subdirectory of a repository the .git of the repository is writable" {
+  create_linked_worktree
+  mkdir "$PRIMARY/sub"
+
+  run_launcher_in "$PRIMARY/sub"
+
+  [ "$(settings '.filesystem.allowWrite | index("'"$PRIMARY"'/sub") != null')" = true ]
+  [ "$(settings '.filesystem.allowWrite | index("'"$PRIMARY"'/.git") != null')" = true ]
+}
+
+@test "malformed JSON in the policy stops the launch" {
+  printf '{"filesystem": ' >|"$POLICY"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+}
+
+@test "a missing policy file stops the launch" {
+  rm "$POLICY"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+}
+
+@test "a policy without a required read deny stops the launch" {
+  jq 'del(.filesystem.denyRead[] | select(. == "~/.config/gh"))' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+}
+
+@test "a policy without the Git hook write deny stops the launch" {
+  jq 'del(.filesystem.denyWrite[] | select(. == "~/**/.git/hooks"))' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+}
+
+@test "a policy that disables filesystem enforcement stops the launch" {
+  jq '.filesystem.disabled = true' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+}
+
+@test "a policy without denied domains stops the launch" {
+  jq 'del(.network.deniedDomains)' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+}
+
+@test "a policy without allowed domains stops the launch" {
+  jq '.network.allowedDomains = []' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+}
+
+@test "a write root covering the home directory stops the launch" {
+  # srt expands the literal tilde itself.
+  # shellcheck disable=SC2088
+  for root in "~" "~/" / "$HOME"; do
+    jq --arg root "$root" '.filesystem.allowWrite += [$root]' "$POLICY" >|"$POLICY.new"
+    mv "$POLICY.new" "$POLICY"
+
+    run_launcher_in "$WORK"
+
+    assert_not_started
+    write_policy "$POLICY"
+  done
+}
+
+@test "launching from the home directory or from a directory above it stops the launch" {
+  run_launcher_in "$HOME"
+  assert_not_started
+
+  run_launcher_in "$(dirname "$HOME")"
+  assert_not_started
+
+  run_launcher_in /
+  assert_not_started
+}
+
+@test "a launch directory whose name holds a glob character stops the launch" {
+  mkdir "$WORK/[wip]"
+
+  run_launcher_in "$WORK/[wip]"
+
+  assert_not_started
+}
+
+@test "a missing srt stops the launch and the agent never runs" {
+  rm "$SRT_STUB"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+  [ -z "$output" ]
+}
+
+@test "a missing agent stops the launch" {
+  rm "$AGENT_STUB"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+}
+
+@test "the launcher refuses to run without its configuration" {
+  run --separate-stderr env -u SANDBOX_POLICY SANDBOX_AGENT_NAME=pi SANDBOX_AGENT_BIN="$AGENT_STUB" \
+    SANDBOX_SRT_BIN="$SRT_STUB" SANDBOX_TOOLS_PATH="$PATH" bash "$SCRIPT"
+
+  [ "$status" -ne 0 ]
+  [[ "$stderr" == *"SANDBOX_POLICY is required"* ]]
+}
+
+# The policy the Nix module declares, as the check passes it in; unset outside that check.
+@test "the declared policies are accepted" {
+  [[ -n "${DECLARED_POLICY_PI:-}" ]] || skip "no declared policy was given"
+  for declared in "$DECLARED_POLICY_PI" "$DECLARED_POLICY_DSH"; do
+    POLICY="$declared"
+    rm -f "$FAKE_LOG_DIR/settings.json"
+
+    run_launcher_in "$WORK"
+
+    [ "$status" -eq 0 ]
+    [ -e "$FAKE_LOG_DIR/settings.json" ]
+  done
+}

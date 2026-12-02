@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# A failed step inside $(...) must stop the script, not yield a partial value.
+shopt -s inherit_errexit
+
+# Runs an agent, and every tool, hook and child process it starts, inside srt. Every argument,
+# --help included, belongs to the agent, so this launcher defines no usage of its own.
+# The policy is checked before srt starts: srt itself would run with built-in defaults, or with
+# looser rules than the declaration, only if this check were skipped, so any doubt stops here.
+readonly AGENT_NAME="${SANDBOX_AGENT_NAME:?SANDBOX_AGENT_NAME is required}"
+readonly AGENT_BIN="${SANDBOX_AGENT_BIN:?SANDBOX_AGENT_BIN is required}"
+readonly POLICY="${SANDBOX_POLICY:?SANDBOX_POLICY is required}"
+readonly SRT_BIN="${SANDBOX_SRT_BIN:?SANDBOX_SRT_BIN is required}"
+readonly TOOLS_PATH="${SANDBOX_TOOLS_PATH:?SANDBOX_TOOLS_PATH is required}"
+# The agent inherits the caller's PATH; only the steps before srt starts use TOOLS_PATH.
+readonly CALLER_PATH="$PATH"
+export PATH="$TOOLS_PATH"
+
+# What no launch may drop, whatever the declaration says: agent credentials stay unreadable, and
+# the hook-owned state and the Git hook and config files stay unwritable.
+readonly REQUIRED_DENY_READ='["~/.ssh","~/.config/gh","~/.config/agent-harness/gh"]'
+readonly REQUIRED_DENY_WRITE='[
+  "~/.config/agent-harness/gh",
+  "~/.local/state/agent-harness/audit",
+  "~/.local/state/agent-harness/model-rules",
+  "~/.local/state/agent-harness/trusted-owners",
+  "~/.local/state/agent-harness/verification",
+  "~/**/.git/config",
+  "~/**/.git/hooks",
+  "~/**/.git/worktrees/*/config.worktree"
+]'
+# Write roots that would cover the home directory or everything.
+readonly FORBIDDEN_ALLOW_WRITE='["/","/Users","~","~/"]'
+
+function fail() {
+  printf '%s: sandbox not started: %s\n' "$AGENT_NAME" "$*" >&2
+  exit 1
+}
+
+function require_executable() {
+  [[ -x "$2" ]] || fail "$1 is not executable: $2"
+}
+
+# srt reads these characters as a pattern, so a directory named with them would be denied
+# or allowed as a different set of paths than the one that was meant.
+function require_plain_path() {
+  [[ "$2" != *[\*\?\[\]]* ]] || fail "$1 contains a glob character: $2"
+}
+
+# The launch directory is the write root; one that holds the home directory would make the
+# declared denies the only protection of everything the user owns.
+function require_narrow_launch_dir() {
+  local _dir="$1"
+  local _home
+  _home="$(cd "$HOME" && pwd -P)" || fail "the home directory is not accessible: $HOME"
+  [[ "$_home/" != "${_dir%/}/"* ]] || fail "refusing to run in $_dir, which is or contains the home directory"
+}
+
+# Empty outside a repository. In a linked worktree this is the primary checkout's .git, where
+# commits and branches are written, and it is not under the launch directory.
+function git_common_dir() {
+  git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true
+}
+
+function compose_settings() {
+  local _launch_dir="$1"
+  local _git_dir="$2"
+  jq --arg launch_dir "$_launch_dir" --arg git_dir "$_git_dir" '
+    .filesystem.allowWrite += [$launch_dir]
+    | if $git_dir == "" then .
+      else
+        .filesystem.allowWrite += [$git_dir]
+        | .filesystem.denyWrite += [
+            $git_dir + "/hooks",
+            $git_dir + "/config",
+            $git_dir + "/worktrees/*/config.worktree"
+          ]
+      end
+  ' "$POLICY"
+}
+
+function settings_are_sound() {
+  jq -e \
+    --argjson required_deny_read "$REQUIRED_DENY_READ" \
+    --argjson required_deny_write "$REQUIRED_DENY_WRITE" \
+    --argjson forbidden_allow_write "$FORBIDDEN_ALLOW_WRITE" \
+    --arg home "$HOME" '
+    def paths: map(if type == "object" then .path else . end);
+    all([.filesystem.denyRead, .filesystem.allowWrite, .filesystem.denyWrite,
+         .network.allowedDomains, .network.deniedDomains][]; type == "array")
+    and ((.filesystem.disabled // false) == false)
+    and ((.network.allowedDomains | length) > 0)
+    and (($required_deny_read - (.filesystem.denyRead | paths)) | length == 0)
+    and (($required_deny_write - (.filesystem.denyWrite | paths)) | length == 0)
+    and ((.filesystem.allowWrite | paths | map(. == $home) | any) | not)
+    and (([.filesystem.allowWrite | paths | .[] | select(. as $p | $forbidden_allow_write | index($p))]
+          | length) == 0)
+  ' >/dev/null
+}
+
+function main() {
+  require_executable "the agent" "$AGENT_BIN"
+  require_executable srt "$SRT_BIN"
+  [[ -r "$POLICY" ]] || fail "policy is not readable: $POLICY"
+
+  local _launch_dir
+  _launch_dir="$(pwd -P)"
+  require_narrow_launch_dir "$_launch_dir"
+  require_plain_path "the launch directory" "$_launch_dir"
+  local _git_dir
+  _git_dir="$(git_common_dir)"
+  require_plain_path "the Git directory" "$_git_dir"
+
+  local _settings
+  _settings="$(mktemp "${TMPDIR:-/tmp}/sandbox-settings.XXXXXX")"
+  trap 'rm -f "$_settings"' EXIT
+  compose_settings "$_launch_dir" "$_git_dir" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
+  settings_are_sound <"$_settings" || fail "policy lacks a required protection or is malformed: $POLICY"
+
+  # srt runs the agent as a child, so the settings file is removed once it exits.
+  local _status=0
+  PATH="$CALLER_PATH" "$SRT_BIN" --settings "$_settings" -- "$AGENT_BIN" "$@" || _status=$?
+  exit "$_status"
+}
+
+main "$@"

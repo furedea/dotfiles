@@ -188,6 +188,12 @@ agent mints a one-hour installation token with a fixed permission list every 15 
 ([ADR-0055](docs/adr/0055_mint_the_agent_github_token_in_dotfiles.md)); its log is
 `~/Library/Logs/agent-github-token.log`.
 
+pi and dsh have no sandbox of their own, so the `pi` and `dsh` on PATH are launchers that run the
+whole agent, with its tools, hooks, and child processes, inside srt. The policy comes from the
+`sandbox` section of agent-config's Claude settings, plus unreadable `gh` logins, each agent's own
+state directory, and the model APIs; a policy that lacks a required protection stops the launch
+([ADR-0056](docs/adr/0056_run_pi_and_dsh_whole_inside_srt.md)).
+
 Servers without Nix use the bootstrap script in agent-config instead of the Home
 Manager module; it still reads host-specific settings from `~/.config/dotfiles/`.
 Verification state, hook decisions, and the other behavior of the source are
