@@ -20,6 +20,7 @@ KEY_ITEM_TITLE = "Release app private key"
 WORKFLOWS_DIRECTORY = ".github/workflows"
 PEM_PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
 INSTALL_URL = f"https://github.com/apps/{APP_SLUG}/installations/new"
+SETTINGS_URL = "https://github.com/settings/installations"
 
 
 def releases_with_app(repository: str) -> bool:
@@ -86,10 +87,20 @@ def set_key(repository: str, key: str) -> None:
 
 
 def release_app_installation() -> dict | None:
-    """Find this user's installation of the release App by its client ID, or None when not installed."""
+    """Find this user's installation of the release App, or None when not installed.
+
+    The App is identified by its slug; a client ID in the response must also be the release App's.
+    """
     lines = review_token.output("gh", "api", "user/installations", "--paginate", "--jq", ".installations[]")
     installations = [json.loads(line) for line in lines.splitlines() if line]
-    return next((entry for entry in installations if entry.get("client_id") == CLIENT_ID), None)
+    return next(
+        (
+            entry
+            for entry in installations
+            if entry.get("app_slug") == APP_SLUG and entry.get("client_id", CLIENT_ID) == CLIENT_ID
+        ),
+        None,
+    )
 
 
 def installed_repositories(installation_id: int) -> set[str]:
@@ -112,21 +123,32 @@ def add_to_installation(installation_id: int, repository: str) -> None:
     subprocess.run(["gh", "api", endpoint, "-X", "PUT"], stdout=subprocess.DEVNULL, check=True)
 
 
+def covers(installation: dict, repository: str) -> bool:
+    """Report whether the installation already includes the repository."""
+    return installation.get("repository_selection") == "all" or repository in installed_repositories(
+        installation["id"]
+    )
+
+
 def ensure_installed(repository: str) -> None:
-    """Make sure the release App is installed on the repository, or print the manual step."""
-    installation = release_app_installation()
-    if installation is None:
-        print(f"warning: {APP_SLUG} is not installed; install it on {repository} at {INSTALL_URL}", file=sys.stderr)
-        return
-    installation_id = installation["id"]
-    manual_step = f"add {repository} at https://github.com/settings/installations/{installation_id}"
-    if installation.get("repository_selection") == "all" or repository in installed_repositories(installation_id):
-        print(f"{APP_SLUG} is installed on {repository}")
-        return
+    """Make sure the release App is installed on the repository; any failure only warns with the manual step."""
+    installation = None
     try:
-        add_to_installation(installation_id, repository)
+        installation = release_app_installation()
+        if installation is None:
+            print(
+                f"warning: {APP_SLUG} is not installed; install it on {repository} at {INSTALL_URL}", file=sys.stderr
+            )
+            return
+        if covers(installation, repository):
+            print(f"{APP_SLUG} is installed on {repository}")
+            return
+        add_to_installation(installation["id"], repository)
     except subprocess.CalledProcessError:
-        print(f"warning: could not install {APP_SLUG} on {repository}; {manual_step}", file=sys.stderr)
+        settings = f"{SETTINGS_URL}/{installation['id']}" if installation else SETTINGS_URL
+        print(
+            f"warning: could not install {APP_SLUG} on {repository}; add {repository} at {settings}", file=sys.stderr
+        )
         return
     print(f"Installed {APP_SLUG} on {repository}")
 

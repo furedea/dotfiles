@@ -49,6 +49,9 @@ elif args[0] == "api" and "/contents/.github/workflows/" in args[1]:
     name = args[1].split("/")[2]
     print((root / "workflows" / name / args[1].rsplit("/", 1)[1]).read_text(), end="")
 elif args[:3] == ["api", "user/installations", "--paginate"]:
+    if os.environ.get("GH_INSTALLATIONS_FAILURE") == "1":
+        print("HTTP 403", file=sys.stderr)
+        sys.exit(1)
     path = root / "installations.jsonl"
     print(path.read_text() if path.exists() else "", end="")
 elif args[0] == "api" and args[1].startswith("user/installations/") and args[1].endswith("/repositories"):
@@ -58,6 +61,9 @@ elif args[0] == "api" and args[1].startswith("user/installations/") and "-X" in 
         print("HTTP 403", file=sys.stderr)
         sys.exit(1)
 elif args[0] == "api" and "--jq" in args and args[args.index("--jq") + 1] == ".id":
+    if os.environ.get("GH_INSTALL_ID_FAILURE") == "1":
+        print("HTTP 404", file=sys.stderr)
+        sys.exit(1)
     print(4242)
 elif args[:2] == ["variable", "set"]:
     pass
@@ -378,6 +384,43 @@ def test_configure_prints_the_manual_step_when_the_installation_cannot_be_change
     assert result.returncode == 0, result.stderr
     assert "add furedea/alpha at https://github.com/settings/installations/9" in result.stderr
     assert "Enabled immutable releases on furedea/alpha" in result.stdout
+
+
+@pytest.mark.parametrize("failing", ["GH_INSTALLATIONS_FAILURE", "GH_INSTALL_ID_FAILURE"])
+def test_configure_only_warns_and_finishes_when_the_installation_cannot_be_inspected(
+    run_cli: CliRunner, release: Path, executable: StubWriter, failing: str
+) -> None:
+    with_workflow(release, "alpha", RELEASING_WORKFLOW)
+    with_stored_key(release, executable)
+    with_installations(release, release_installation(identifier=9))
+    result = configure(run_cli, env={failing: "1"})
+    assert result.returncode == 0, result.stderr
+    assert "could not install furedea-release on furedea/alpha" in result.stderr
+    assert "add furedea/alpha at https://github.com/settings/installations" in result.stderr
+    assert "Enabled immutable releases on furedea/alpha" in result.stdout
+
+
+def test_configure_finds_the_installation_when_the_response_has_no_client_id(
+    run_cli: CliRunner, release: Path, executable: StubWriter
+) -> None:
+    with_workflow(release, "alpha", RELEASING_WORKFLOW)
+    with_stored_key(release, executable)
+    entry = {key: value for key, value in release_installation("all").items() if key != "client_id"}
+    with_installations(release, entry)
+    result = configure(run_cli)
+    assert result.returncode == 0, result.stderr
+    assert "furedea-release is installed on furedea/alpha" in result.stdout
+
+
+def test_configure_rejects_an_installation_with_the_slug_but_another_client_id(
+    run_cli: CliRunner, release: Path, executable: StubWriter
+) -> None:
+    with_workflow(release, "alpha", RELEASING_WORKFLOW)
+    with_stored_key(release, executable)
+    with_installations(release, release_installation("all") | {"client_id": AGENT_CLIENT_ID})
+    result = configure(run_cli)
+    assert result.returncode == 0, result.stderr
+    assert "furedea-release is not installed" in result.stderr
 
 
 def test_configure_prints_the_install_step_when_the_app_is_not_installed(
