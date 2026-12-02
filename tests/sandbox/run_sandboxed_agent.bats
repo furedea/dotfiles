@@ -104,6 +104,7 @@ function assert_not_started() {
   [ "$(settings '.filesystem.allowWrite | index("'"$_primary"'/.git") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/hooks") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/config") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/config.worktree") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/config.worktree") != null')" = true ]
 }
 

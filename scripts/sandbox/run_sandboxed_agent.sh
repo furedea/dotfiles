@@ -81,6 +81,7 @@ function compose_settings() {
         | .filesystem.denyWrite += [
             $git_dir + "/hooks",
             $git_dir + "/config",
+            $git_dir + "/config.worktree",
             $git_dir + "/worktrees/*/config.worktree",
             $git_dir + "/modules/**/hooks",
             $git_dir + "/modules/**/config",
