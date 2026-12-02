@@ -108,6 +108,9 @@ function assert_not_started() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/commondir") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/gitdir") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_linked"'/.git") != null')" = true ]
+  # srt does not protect a directory a * matched from being renamed, so the existing one is named exactly.
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/linked/commondir") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/linked/config.worktree") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/config.worktree") != null')" = true ]
 }
 
@@ -143,6 +146,8 @@ function assert_not_started() {
 
   [ "$status" -eq 0 ]
   [ -d "$_primary/.git/modules/sub" ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/sub/hooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/sub/config") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/sub/.git") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/hooks") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/config") != null')" = true ]
@@ -165,9 +170,30 @@ function assert_not_started() {
 
   [ "$status" -eq 0 ]
   [ -d "$_primary/.git/worktrees/linked/modules/sub/hooks" ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/linked/modules/sub/hooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/linked/modules/sub/config") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/modules/**/hooks") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/modules/**/config") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/modules/**/config.worktree") != null')" = true ]
+}
+
+@test "a single-star write deny names the directories that exist, so none can be replaced" {
+  local -r _home="$(physical_path "$HOME")"
+  mkdir -p "$HOME/.dsh/profiles/web" "$HOME/.dsh/profiles/work"
+  jq '.filesystem.denyWrite += ["~/.dsh/profiles/*/package.json"]' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_launcher_in "$WORK"
+
+  [ "$status" -eq 0 ]
+  # compgen only lists existing paths, so a profile without a manifest is not named.
+  [ "$(settings '.filesystem.denyWrite | map(select(contains("/.dsh/profiles/"))) | length')" = 1 ]
+  touch "$HOME/.dsh/profiles/web/package.json" "$HOME/.dsh/profiles/work/package.json"
+
+  run_launcher_in "$WORK"
+
+  [ "$(settings '.filesystem.denyWrite | index("'"$_home"'/.dsh/profiles/web/package.json") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_home"'/.dsh/profiles/work/package.json") != null')" = true ]
 }
 
 @test "a git failure other than not being in a repository stops the launch" {

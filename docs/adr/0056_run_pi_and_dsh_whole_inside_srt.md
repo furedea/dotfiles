@@ -52,7 +52,11 @@ has little internal documentation, so wrapping it whole is the only method used 
     write-denied too, so a hostile directory cannot stand in for the real one: `commondir` and
     `gitdir` of each worktree, the `.git` file of a linked worktree, and the `.git` file of each
     submodule the index lists under the launch directory. Creating a worktree from inside the
-    sandbox therefore fails. A repository cloned, or a worktree added, under the launch directory
+    sandbox therefore fails. srt protects the leaf a deny names, but not a directory that a `*` or
+    `**` matched, so an agent could rename `worktrees/<id>` or a profile directory aside and move
+    a planted copy into its place. At launch the script therefore also denies, by exact path,
+    those files in every worktree and submodule git directory that exists, and the paths that a
+    single-`*` write deny (the dsh profile manifests) matches. A repository cloned, or a worktree added, under the launch directory
     outside the index keeps a writable `.git` file; that is accepted as residual risk.
 - Before srt starts, the script checks the composed settings and refuses to launch, with a
     non-zero exit, when the policy is not valid JSON, a list is missing, filesystem enforcement is

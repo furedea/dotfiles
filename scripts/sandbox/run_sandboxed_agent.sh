@@ -112,11 +112,57 @@ function json_array_of_paths() {
   jq -Rs 'split("\u0000") | map(select(. != ""))'
 }
 
+# srt blocks renaming the leaf a deny names and the static directories above a pattern, but not a
+# directory that a * or ** matched. Renaming one aside and moving a planted copy into its place would
+# replace the protected file, so every directory that exists now gets exact denies instead.
+#
+# The git directories of worktrees and submodules under $1: a directory with a HEAD that has an
+# objects directory (a module) or a commondir file (a worktree), NUL-separated.
+function git_metadata_dirs() {
+  local _head _dir
+  while IFS= read -r -d '' _head; do
+    _dir="${_head%/HEAD}"
+    [[ "$_dir" != "$1" ]] || continue
+    if [[ -d "$_dir/objects" || -f "$_dir/commondir" ]]; then
+      printf '%s\0' "$_dir"
+    fi
+  done < <(find "$1" \( -name objects -o -name refs -o -name logs -o -name lfs \) -prune \
+    -o -type f -name HEAD -print0)
+}
+
+# The paths a single-* write deny of the policy matches now, NUL-separated (a ~ is the home directory).
+function existing_single_star_matches() {
+  local _home _pattern _match
+  _home="$(cd "$HOME" && pwd -P)"
+  while IFS= read -r _pattern; do
+    # The policy spells the home directory as a literal tilde, as srt reads it.
+    # shellcheck disable=SC2088
+    [[ "$_pattern" != "~/"* ]] || _pattern="$_home/${_pattern#"~/"}"
+    while IFS= read -r _match; do
+      printf '%s\0' "$_match"
+    done < <(compgen -G "$_pattern" || true)
+  done < <(jq -r '.filesystem.denyWrite[] | strings | select(test("^[^*]*[*][^*]*$"))' "$POLICY")
+}
+
+# Everything that is denied by its exact path because it exists at launch, NUL-separated.
+function existing_protected_paths() {
+  local _git_dir="$1"
+  local _meta_dir _name
+  git_pointer_files
+  existing_single_star_matches
+  [[ -n "$_git_dir" ]] || return 0
+  while IFS= read -r -d '' _meta_dir; do
+    for _name in hooks config config.worktree commondir gitdir; do
+      printf '%s\0' "$_meta_dir/$_name"
+    done
+  done < <(git_metadata_dirs "$_git_dir")
+}
+
 function compose_settings() {
   local _launch_dir="$1"
   local _git_dir="$2"
-  local _git_files="$3"
-  jq --arg launch_dir "$_launch_dir" --arg git_dir "$_git_dir" --argjson git_files "$_git_files" '
+  local _exact_denies="$3"
+  jq --arg launch_dir "$_launch_dir" --arg git_dir "$_git_dir" --argjson exact_denies "$_exact_denies" '
     .filesystem.allowWrite += [$launch_dir]
     | if $git_dir == "" then .
       else
@@ -140,7 +186,7 @@ function compose_settings() {
             $git_dir + "/worktrees/*/modules/**/gitdir"
           ]
       end
-    | .filesystem.denyWrite += $git_files
+    | .filesystem.denyWrite += $exact_denies
   ' "$POLICY"
 }
 
@@ -176,21 +222,21 @@ function main() {
   local _git_dir
   _git_dir="$(git_common_dir)"
   require_plain_path "the Git directory" "$_git_dir"
-  local -a _git_file_list
-  mapfile -d '' -t _git_file_list < <(git_pointer_files)
-  local _git_file
-  for _git_file in "${_git_file_list[@]}"; do
-    require_plain_path "a .git file" "$_git_file"
+  local -a _exact_deny_list
+  mapfile -d '' -t _exact_deny_list < <(existing_protected_paths "$_git_dir")
+  local _exact_deny
+  for _exact_deny in "${_exact_deny_list[@]}"; do
+    require_plain_path "a protected path" "$_exact_deny"
   done
-  local _git_files="[]"
-  if ((${#_git_file_list[@]} > 0)); then
-    _git_files="$(printf '%s\0' "${_git_file_list[@]}" | json_array_of_paths)"
+  local _exact_denies="[]"
+  if ((${#_exact_deny_list[@]} > 0)); then
+    _exact_denies="$(printf '%s\0' "${_exact_deny_list[@]}" | json_array_of_paths)"
   fi
 
   local _settings
   _settings="$(mktemp "${TMPDIR:-/tmp}/sandbox-settings.XXXXXX")"
   trap 'rm -f "$_settings"' EXIT
-  compose_settings "$_launch_dir" "$_git_dir" "$_git_files" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
+  compose_settings "$_launch_dir" "$_git_dir" "$_exact_denies" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
   settings_are_sound <"$_settings" || fail "policy lacks a required protection or is malformed: $POLICY"
 
   # srt runs the agent as a child, so the settings file is removed once it exits.
