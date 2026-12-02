@@ -1,15 +1,9 @@
----
-status: proposed
-date: 2026-11-25
-supersedes: [ADR-0018]
----
-
 # Remove Hister
 
 ## Context and Problem Statement
 
-ADR-0018 runs one Hister server on the MacBook Pro, publishes it over Tailscale Serve, and installs
-the client on both Macs. Upstream renamed the project to Nogon, so keeping it needs a change anyway.
+Hister runs as one server on the MacBook Pro, loopback-bound and published over Tailscale Serve
+with its token read from the login Keychain at runtime, and the client is installed on both Macs. Upstream renamed the project to Nogon, so keeping it needs a change anyway.
 Review of actual use found that its search was never used on purpose (the recorded queries were
 web searches the extension logged), that its browser extension can read every site and cookies,
 that the server exposes every visited page to the tailnet, and that its AI (MCP) interface is not
@@ -18,6 +12,9 @@ wired to any agent.
 ## Considered Options
 
 - Keep it and follow the rename to Nogon.
+- Keep the shared setup as it is. It was chosen over independent per-host servers, direct network
+    exposure, a hosted server, and a SOPS-held token, to unify history while keeping the index and
+    credential on the home machine; it is dropped here because nothing uses the search.
 - Remove it completely.
 
 ## Decision Outcome

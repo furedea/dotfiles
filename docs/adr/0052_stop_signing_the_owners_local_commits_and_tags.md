@@ -1,9 +1,3 @@
----
-status: proposed
-date: 2026-11-25
-related: [ADR-0035, agent-config/ADR-0008]
----
-
 # ADR-0052: Stop signing the owner's local commits and tags
 
 ## Context and Problem Statement
@@ -15,7 +9,8 @@ and the latest release tags are lightweight tags that a release workflow creates
 MacBook Pro each signature needs a 1Password approval, which needs Screen Sharing when working
 remotely.
 
-agent-config ADR-0008 (kept reachable here as the stub ADR-0035) left agent commits unsigned and
+[agent-config ADR-0008](https://github.com/furedea/agent-config/blob/main/docs/adr/0008_run_agent_git_inside_the_sandbox_with_unsigned_commits.md)
+(kept reachable here as the stub [ADR-0035](0035_run_agent_git_inside_the_sandbox_with_unsigned_commits.md)) left agent commits unsigned and
 stated that the user's own commits keep signing.
 
 ## Considered Options
@@ -40,3 +35,5 @@ the rest of ADR-0008 (agent git inside the sandbox, unsigned agent commits) is u
     unsigned. This was accepted explicitly.
 - `~/.ssh/id_ed25519.pub` and its activation message stay, since SSH connections may use the key;
     the 1Password SSH agent itself is unchanged.
+
+Related: [ADR-0035](0035_run_agent_git_inside_the_sandbox_with_unsigned_commits.md).

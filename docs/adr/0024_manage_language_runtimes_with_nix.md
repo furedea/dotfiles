@@ -1,8 +1,3 @@
----
-status: accepted
-date: 2026-09-12
----
-
 # ADR-0024: Manage language runtimes with Nix
 
 In the context of needing Python, Node.js, and Rust both for project work and occasional host-shell

@@ -1,15 +1,3 @@
----
-status: accepted
-date: 2026-11-25
-related: [ADR-0045, ADR-0047]
-amended:
-  - "2026-11-25: the hosts rewriter names its block with HOSTS_BLOCK_NAME (default t3-telemetry-block, unchanged), so other tools' telemetry hosts get their own app-telemetry-block"
-  - "2026-12-02: from T3 Code 0.1.13 (Issue #540), DO_NOT_TRACK=1 joins T3CODE_TELEMETRY_ENABLED=false in all three config places, because T3 now honors it, lets it win over the T3 variable, and the desktop app forwards it from the login shell"
-  - "2026-12-02: the T3 desktop launcher sets T3CODE_TELEMETRY_ENABLED=false and DO_NOT_TRACK=1 as defaults itself, since it execs a copied Electron and so misses the default that llm-agents' wrappers now set"
-  - "2026-12-02: the managed policy also sets limits.connect false (T3 Connect is unused, ADR-0045) and limits.updates.mode off (Nix owns updates), and locks the agentFeedback.mode setting to off; clients, previewTunnel and browserCookieImport stay unrestricted, so the phone keeps remote access over Tailscale"
-  - "2026-12-02: T3 refuses to start on a policy it cannot decode, so the t3-policy-accepted Nix check runs the installed T3's `t3 policy check` on the generated file before a switch can install it"
----
-
 # Keep T3 Code from sending telemetry
 
 ## Context and Problem Statement
@@ -43,14 +31,25 @@ and the check notices a new endpoint or a lost layer instead of waiting for a le
     It does not stop product events and would also stop user-configured OTLP export (none is
     configured). The desktop app forwards only `T3CODE_TELEMETRY_ENABLED` from the login shell, so
     for it the launchd environment carries this one. The generic `OTEL_SDK_DISABLED` is not set; it
-    would affect other tools.
+    would affect other tools. From T3 Code 0.1.13 (Issue #540), `DO_NOT_TRACK=1` joins
+    `T3CODE_TELEMETRY_ENABLED=false` in all three places, because T3 honors it, lets it win over the T3
+    variable, and the desktop app forwards it from the login shell. The T3 desktop launcher sets both
+    as defaults itself, because it execs a copied Electron and so misses the default that llm-agents'
+    wrappers set.
 - Policy: darwin activation writes `/Library/Application Support/T3Code/policy.json` with
     `limits.telemetry: false`, root-owned, so no user setting or app regression can turn it on. Only
     the file is used: a native configuration profile together with the file makes T3 refuse to start.
+    The policy also sets `limits.connect` false (T3 Connect is unused, ADR-0045) and
+    `limits.updates.mode` off (Nix owns updates), and locks the `agentFeedback.mode` setting to off;
+    `clients`, `previewTunnel` and `browserCookieImport` stay unrestricted, so the phone keeps remote
+    access over Tailscale. T3 refuses to start on a policy it cannot decode, so the `t3-policy-accepted`
+    Nix check runs the installed T3's `t3 policy check` on the generated file before a switch can
+    install it.
 - Network: darwin activation rewrites a marked block of `/etc/hosts` that maps `ingest.t3.codes`,
     `api.axiom.co`, and `relay.t3.codes` to `0.0.0.0` and `::`. nix-darwin has no `networking.hosts`
     option. The rewrite never touches lines outside the block and leaves the file unchanged when the
-    markers are duplicated or unpaired. `relay.t3.codes` is blocked because T3 Connect is unused
+    markers are duplicated or unpaired. The rewriter names its block with `HOSTS_BLOCK_NAME` (default
+    `t3-telemetry-block`), so other tools' telemetry hosts get their own `app-telemetry-block`. `relay.t3.codes` is blocked because T3 Connect is unused
     (ADR-0045).
 - Check: home-manager activation runs `scripts/t3/check_telemetry.sh` when the T3 server bundle's
     store path changed since the last check. It checks the policy, the hosts, the launchd environment
@@ -77,3 +76,6 @@ the check's diff rather than blocked.
     scanned.
 - Bad, because the phone (crash-report toggle, NextDNS), an outbound firewall, and reporting upstream
     stay outside this repository.
+
+Related: [ADR-0045](0045_run_one_t3_server_on_macbook_pro_under_launchd.md),
+[ADR-0047](0047_assemble_the_t3_desktop_app_bundle_in_dotfiles.md).

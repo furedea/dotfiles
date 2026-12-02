@@ -1,8 +1,3 @@
----
-status: accepted
-date: 2026-09-14
----
-
 # ADR-0027: Let Nix own Python entry points
 
 In the context of the Python automation adopted in

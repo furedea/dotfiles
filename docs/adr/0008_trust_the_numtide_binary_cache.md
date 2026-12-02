@@ -1,8 +1,3 @@
----
-status: accepted
-date: 2026-08-23
----
-
 # ADR-0008: Trust the Numtide binary cache
 
 In the context of installing `llm-agents.nix` packages on two Macs, facing lengthy local Codex
