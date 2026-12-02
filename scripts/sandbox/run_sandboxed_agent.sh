@@ -96,14 +96,15 @@ function git_common_dir() {
 # linked worktree or submodule checkout, and those of the submodules the index lists under the launch
 # directory. Rewriting one makes git read the hooks and config of a directory the agent planted.
 function git_pointer_files() {
-  local _top _entry
+  local _top _entry _launch_dir
+  _launch_dir="$(pwd -P)"
   _top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
   if [[ -n "$_top" && -f "$_top/.git" ]]; then
     printf '%s\0' "$_top/.git"
   fi
   while IFS= read -r -d '' _entry; do
     [[ "$_entry" == 160000* ]] || continue
-    printf '%s\0' "$PWD/${_entry#*$'\t'}/.git"
+    printf '%s\0' "$_launch_dir/${_entry#*$'\t'}/.git"
   done < <(git ls-files --stage -z 2>/dev/null || true)
 }
 

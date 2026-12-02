@@ -1159,6 +1159,8 @@ in
               ../tests/sandbox
             ];
           };
+          # The launcher runs with exactly the tools it ships; the Bats run must not reach for others.
+          SANDBOX_TEST_TOOLS_PATH = lib.makeBinPath sandboxedAgent.tools;
           DECLARED_POLICY_PI = sandboxedAgent.policyFileFor "pi";
           DECLARED_POLICY_DSH = sandboxedAgent.policyFileFor "dsh";
         }

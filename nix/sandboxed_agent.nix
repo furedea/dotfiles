@@ -80,6 +80,7 @@ let
   # Tools the launcher runs with; the sandboxed agent inherits the caller's PATH, not this one.
   tools = [
     pkgs.coreutils
+    pkgs.findutils
     pkgs.git
     pkgs.jq
   ];
