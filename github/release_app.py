@@ -86,8 +86,8 @@ def set_key(repository: str, key: str) -> None:
     )
 
 
-def release_app_installation() -> dict | None:
-    """Find this user's installation of the release App, or None when not installed.
+def release_app_installation(owner: str) -> dict | None:
+    """Find the release App's installation on the owner's account, or None when not installed there.
 
     The App is identified by its slug; a client ID in the response must also be the release App's.
     """
@@ -97,7 +97,9 @@ def release_app_installation() -> dict | None:
         (
             entry
             for entry in installations
-            if entry.get("app_slug") == APP_SLUG and entry.get("client_id", CLIENT_ID) == CLIENT_ID
+            if entry.get("app_slug") == APP_SLUG
+            and entry.get("client_id", CLIENT_ID) == CLIENT_ID
+            and str(entry.get("account", {}).get("login")).lower() == owner.lower()
         ),
         None,
     )
@@ -134,7 +136,7 @@ def ensure_installed(repository: str) -> None:
     """Make sure the release App is installed on the repository; any failure only warns with the manual step."""
     installation = None
     try:
-        installation = release_app_installation()
+        installation = release_app_installation(repository.split("/", 1)[0])
         if installation is None:
             print(
                 f"warning: {APP_SLUG} is not installed; install it on {repository} at {INSTALL_URL}", file=sys.stderr
