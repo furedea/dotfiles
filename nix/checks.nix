@@ -131,7 +131,7 @@ let
     && !(builtins.elem oldT3BundleId (tinycast.boundAppBundleIDs or [ ]))
     && !(tinycast ? "hotkey.app.${oldT3BundleId}")
     # CustomUserPreferences never deletes keys, so a stale hotkey of a host migrated earlier is removed on activation.
-    && lib.hasInfix ''defaults delete com.abueammar.tinycast "hotkey.app.${oldT3BundleId}"'' activation
+    && lib.hasInfix "defaults delete com.abueammar.tinycast 'hotkey.app.${oldT3BundleId}'" activation
     # Window frames, panel state, binary values and the Quicklinks sqlite stay with the app.
     && !(lib.any (key: builtins.hasAttr key tinycast) tinycastUnmanagedKeys)
     && !(lib.any (key: lib.any (prefix: lib.hasPrefix prefix key) tinycastUnmanagedKeyPrefixes) (
