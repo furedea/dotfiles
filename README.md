@@ -313,12 +313,26 @@ The ruleset requires a pull request, the `all-green` check, and one approving
 review that is dismissed by a later push, and every review thread to be
 resolved before merging. Only repository admins may bypass it,
 and only when merging a pull request. Approval of the last push is not
-required. See [ADR-0039](docs/adr/0039_require_human_approval_on_main.md) and
+required. See
 [ADR-0040](docs/adr/0040_drop_last_push_approval_on_main.md).
 
 `repo configure` also enables immutable releases, so tags and assets of releases
 published from then on cannot change; releases published earlier stay mutable.
 A refused request only warns.
+
+`repo configure` sets up the release App (`furedea-release`) on a repository
+whose default-branch workflows reference `secrets.RELEASE_APP_PRIVATE_KEY`; other
+repositories are skipped. Because only the default branch is read, merge the workflow
+that reads the secret first, then run `repo configure`. It sets the Actions variable
+`RELEASE_APP_CLIENT_ID` and registers the private key from the 1Password item
+`Release app private key` as the Actions secret `RELEASE_APP_PRIVATE_KEY` (on stdin
+only). The key may be stored as a field or as a 1Password Document; a file attached to
+another kind of item is not read. When the key cannot be read, it warns with the cause
+(1Password missing, item not found or unreadable, or no readable PEM key in the item) and continues.
+`furedea-release` is installed on all of the owner's repositories, so nothing per
+repository is needed. After rotating the key in 1Password, register it again on every
+owned repository that releases with `repo release-app register`, which applies the same
+default-branch rule. The agents' token App and its key are never used here.
 
 A name without an owner defaults to the authenticated GitHub user. Run
 `repo --help` or `repo -h` for the command overview. The commands are covered

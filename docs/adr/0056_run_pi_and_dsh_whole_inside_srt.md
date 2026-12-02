@@ -1,8 +1,3 @@
----
-status: accepted
-date: 2026-12-02
----
-
 # ADR-0056: Run pi and dsh whole inside srt
 
 ## Context and Problem Statement

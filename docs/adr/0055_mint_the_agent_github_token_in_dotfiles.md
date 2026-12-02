@@ -1,8 +1,3 @@
----
-status: accepted
-date: 2026-11-29
----
-
 # ADR-0055: Mint the agent GitHub token in dotfiles
 
 ## Context and Problem Statement

@@ -1,9 +1,3 @@
----
-status: proposed
-date: 2026-11-25
-related: [ADR-0002]
----
-
 # Link the Herdr reviewr plugin built from its pinned source
 
 ## Context and Problem Statement
@@ -39,3 +33,5 @@ absolute path is linked; any other source is still installed from GitHub at its 
 - Bad, because the plugin manifest is rewritten at build time (its `[[build]]` table removed) and
     can drift from upstream's layout; the `herdr-reviewr-plugin-layout` check fails when the binary,
     `herdr/pane.sh`, or the pane entry point disappears or a build step reappears.
+
+Related: [ADR-0002](0002_manage_herdr_plugins_through_home_manager_activation.md).

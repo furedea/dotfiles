@@ -1,9 +1,3 @@
----
-status: proposed
-date: 2026-11-22
-related: [ADR-0002, ADR-0045]
----
-
 # Merge chosen T3 settings into the files T3 writes from its UI
 
 ## Context and Problem Statement
@@ -43,3 +37,6 @@ managed, since no file merge reaches them safely.
 - Bad, because the merge depends on T3's file shapes and key names, which a T3 update can change;
     a file that does not parse is left unchanged with a warning, and the check in `nix/checks.nix`
     pins the expected documents.
+
+Related: [ADR-0002](0002_manage_herdr_plugins_through_home_manager_activation.md),
+[ADR-0045](0045_run_one_t3_server_on_macbook_pro_under_launchd.md).

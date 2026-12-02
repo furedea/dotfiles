@@ -55,6 +55,9 @@ def remote(tmp_path: Path, executable: StubWriter, monkeypatch: pytest.MonkeyPat
             print("refs/heads/main")
         elif args[0] == "api" and ".default_branch // empty" in args:
             print("main")
+        elif args[0] == "api" and args[1].endswith("/contents/.github/workflows"):
+            print("HTTP 404", file=sys.stderr)
+            sys.exit(1)
         elif args[0] == "api" and ".visibility" in args:
             print(os.environ.get("GH_VISIBILITY", "public"))
         elif args[0] == "api" and args[1].endswith("/code-scanning/default-setup") and "-X" not in args:

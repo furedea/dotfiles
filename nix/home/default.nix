@@ -67,8 +67,6 @@ let
   agentHarnessPackage = agent-harness.packages.${system}.default;
   # jev-lint judges the model rules that agent-config's Stop hook runs (furedea/agent-config#74).
   jevLintPackage = agent-config.packages.${system}.jev-lint;
-  # adr-check validates docs/adr/ after an ADR edit in agent-config's PostToolUse hook (furedea/agent-config#225).
-  adrCheckPackage = agent-config.packages.${system}.adr-check;
   lspmuxSocket = "${config.home.homeDirectory}/Library/Application Support/lspmux/lspmux.sock";
   nvimLogFile = "${config.xdg.stateHome}/agent-harness/nvim.log";
   # Agents run gh from this config dir with a one-hour GitHub App token; GH_CONFIG_DIR below points here.
@@ -333,7 +331,6 @@ in
       actionlint
       ast-grep
       jevLintPackage
-      adrCheckPackage
       zizmor
       commitlint
       unstable.lefthook

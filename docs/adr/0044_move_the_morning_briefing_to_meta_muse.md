@@ -1,9 +1,3 @@
----
-status: accepted
-date: 2026-11-04
-supersedes: [ADR-0042, ADR-0043]
----
-
 # ADR-0044: Move the morning briefing to Meta Muse
 
 In the context of the local morning briefing (launchd, `claude -p`, Apple Mail, `gws`) failing to
@@ -22,5 +16,11 @@ Details that keep the decision testable:
     `furedea/apple-mail-cli` repository itself is untouched.
 - Gmail forwarding, Muse settings, `~/.local/state/secretary`, and `~/.config/gws` live outside
     this repository and are removed or configured by hand.
-- ADR-0019 is deprecated because the Apple Mail boundary no longer exists. Older secretary ADRs
-    stay as historical records.
+- The local briefing it replaces ran daily from a Home Manager `launchd` agent through `claude -p` and
+    mailed the report through Apple Mail. It read the calendar first through `gogcli`, then through the
+    Google Workspace CLI (`gws`) with Calendar read-only OAuth, and finally by exporting macOS Calendar
+    events with EventKit, because `gws` lost its credentials and a self-made Google OAuth app needed
+    a re-login every seven days. All of these are dropped together with Apple Mail as the mail boundary,
+    which no longer exists here.
+- The briefing first ran on the Hermes gateway, which was removed in Issue #378. The Hermes profile
+    links and the `ical`, `xurl`, and Himalaya clients are no longer managed here either.
