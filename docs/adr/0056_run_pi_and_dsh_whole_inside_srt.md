@@ -90,3 +90,9 @@ has little internal documentation, so wrapping it whole is the only method used 
     checks run the launcher against a fake srt.
 - Bad, because the model API hosts are a list kept in dotfiles, and a provider added to pi or dsh
     needs its host added there.
+- Bad, because the boundary exists only when pi or dsh starts through the launcher on PATH. A tool
+    that runs the store binary by its absolute path, as an app that spawns agents might, runs
+    unsandboxed, and the agent's own extensions and settings under `~/.pi` stay writable, so
+    anything an agent persists there is loaded by such a run.
+- Bad, because each launch inspects the repository (the index, the Git directory with `find`, and
+    the configuration) before srt starts, which costs time in a very large repository.
