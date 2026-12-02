@@ -196,6 +196,17 @@ function assert_not_started() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_home"'/.dsh/profiles/work/package.json") != null')" = true ]
 }
 
+@test "an unreadable index stops the launch instead of leaving submodule .git files writable" {
+  git init --quiet "$PHYSICAL_TMPDIR/broken"
+  git -C "$PHYSICAL_TMPDIR/broken" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
+  printf 'not an index' >|"$PHYSICAL_TMPDIR/broken/.git/index"
+
+  run_launcher_in "$PHYSICAL_TMPDIR/broken"
+
+  assert_not_started
+  [[ "$stderr" == *"could not list the submodules"* ]]
+}
+
 @test "a git failure other than not being in a repository stops the launch" {
   local -r EXTRA_TOOLS_DIR="$BATS_TEST_TMPDIR/fakebin"
   mkdir "$EXTRA_TOOLS_DIR"

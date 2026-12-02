@@ -126,8 +126,27 @@ function git_metadata_dirs() {
     if [[ -d "$_dir/objects" || -f "$_dir/commondir" ]]; then
       printf '%s\0' "$_dir"
     fi
-  done < <(find "$1" \( -name objects -o -name refs -o -name logs -o -name lfs \) -prune \
-    -o -type f -name HEAD -print0)
+  done < <(list_head_files "$1")
+}
+
+function list_head_files() {
+  find "$1" \( -name objects -o -name refs -o -name logs -o -name lfs \) -prune \
+    -o -type f -name HEAD -print0
+}
+
+# The enumerations below run in process substitutions, where a failure cannot stop the launch, and an
+# empty result would leave their paths writable. So the commands they rely on are run here first, in
+# the launcher itself, and any failure (an unreadable index, a bare repository, an unreadable git
+# directory) stops the launch.
+function require_git_inspectable() {
+  local _git_dir="$1"
+  local _error
+  [[ -n "$_git_dir" ]] || return 0
+  _error="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" ||
+    fail "git could not find the work tree: $_error"
+  _error="$(git ls-files --stage -z 2>&1 >/dev/null)" ||
+    fail "git could not list the submodules: $_error"
+  list_head_files "$_git_dir" >/dev/null || fail "the git directory could not be searched: $_git_dir"
 }
 
 # The paths a single-* write deny of the policy matches now, NUL-separated (a ~ is the home directory).
@@ -228,6 +247,7 @@ function main() {
   local _git_dir
   _git_dir="$(git_common_dir)"
   require_plain_path "the Git directory" "$_git_dir"
+  require_git_inspectable "$_git_dir"
   local -a _exact_deny_list
   mapfile -d '' -t _exact_deny_list < <(existing_protected_paths "$_git_dir")
   local _exact_deny
