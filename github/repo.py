@@ -95,22 +95,26 @@ def usage(command: str = "") -> int:
     if command == "release-app":
         print("register reads the release App's private key from the 1Password item", file=sys.stderr)
         print(
-            f"{release_app.KEY_ITEM_TITLE!r} (after you rotated it) and registers it as the Actions secret",
+            f"{release_app.KEY_ITEM_TITLE!r} (a field or a Document; run it after you rotated the key) and",
             file=sys.stderr,
         )
         print(
-            f"{release_app.KEY_ACTIONS_ENTRY} on every owned repository whose workflows reference that secret.",
+            f"registers it as the Actions secret {release_app.KEY_ACTIONS_ENTRY} on every owned repository whose",
             file=sys.stderr,
         )
+        print(
+            "default-branch workflows reference that secret: merge that workflow first, then run it.", file=sys.stderr
+        )
+        print(f"{release_app.APP_SLUG} is installed on all of the owner's repositories.", file=sys.stderr)
     if command == "configure":
+        print("configure also sets up the release App (variable and secret) on a repository whose", file=sys.stderr)
         print(
-            "configure also sets up the release App (variable, secret and installation) on a repository",
+            f"default-branch workflows reference {release_app.KEY_ACTIONS_ENTRY}; other repositories are skipped,",
             file=sys.stderr,
         )
-        print(
-            f"whose workflows reference {release_app.KEY_ACTIONS_ENTRY}; other repositories are skipped.",
-            file=sys.stderr,
-        )
+        print("so merge that workflow first, then run it.", file=sys.stderr)
+        print(f"{release_app.APP_SLUG} is installed on all of the owner's repositories;", file=sys.stderr)
+        print("nothing per repository is needed.", file=sys.stderr)
     return 1
 
 
