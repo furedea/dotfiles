@@ -96,6 +96,32 @@ let
     && office.OfficeExperiencesDownloadingContentPreference or null == false
     && office.OptionalConnectedExperiencesPreference or null == false
     && !(office ? ConnectedOfficeExperiencesPreference);
+  tinycastPreferences =
+    host: host.system.defaults.CustomUserPreferences."com.abueammar.tinycast" or { };
+  tinycastDeclaresAppHotkey =
+    host: bundleId: keyCode:
+    let
+      tinycast = tinycastPreferences host;
+    in
+    builtins.elem bundleId (tinycast.boundAppBundleIDs or [ ])
+    &&
+      (tinycast."hotkey.app.${bundleId}" or null)
+      == ''{"combo":{"_0":{"carbonKeyCode":${toString keyCode},"carbonModifiers":2048}}}'';
+  tinycastManagesStableSettingsOnly =
+    host:
+    let
+      tinycast = tinycastPreferences host;
+      oldT3BundleId = "org.nixos.T3 Code (Beta)";
+    in
+    tinycast != { }
+    # The retired T3 Code bundle ID neither stays bound nor keeps a hotkey.
+    && !(builtins.elem oldT3BundleId (tinycast.boundAppBundleIDs or [ ]))
+    && !(tinycast ? "hotkey.app.${oldT3BundleId}")
+    # Window frames, binary values and the Quicklinks sqlite stay with the app.
+    && !(tinycast ? NSOSPLastRootDirectory)
+    && !(tinycast ? aiDefaultModel)
+    && !(tinycast ? boundQuicklinkIDs)
+    && !(lib.any (lib.hasPrefix "NSWindow Frame") (builtins.attrNames tinycast));
   t3SetenvAgent = host: host.home-manager.users.kaito.launchd.agents.t3-telemetry-off.config;
   t3ServicePath = lib.splitString ":" t3Service.EnvironmentVariables.PATH;
   t3ServiceState = "${mbpHome.home.homeDirectory}/.t3";
@@ -697,6 +723,14 @@ in
       app-telemetry-hosts-blocked-only =
         blocksOnlyAppTelemetryHosts mbp && blocksOnlyAppTelemetryHosts mba;
       office-telemetry-limited = officeLimitsTelemetry mbp && officeLimitsTelemetry mba;
+      tinycast-t3-code-hotkey =
+        tinycastDeclaresAppHotkey mbp "org.nixos.t3code-desktop" 38
+        && tinycastDeclaresAppHotkey mba "org.nixos.t3code-desktop" 38;
+      tinycast-ghostty-hotkey =
+        tinycastDeclaresAppHotkey mbp "com.mitchellh.ghostty" 40
+        && tinycastDeclaresAppHotkey mba "com.mitchellh.ghostty" 40;
+      tinycast-manages-stable-settings-only =
+        tinycastManagesStableSettingsOnly mbp && tinycastManagesStableSettingsOnly mba;
       noninteractive-homebrew-cleanup = mbp.homebrew.onActivation.extraFlags == [ "--force" ];
       no-moshi-hook-package =
         builtins.all

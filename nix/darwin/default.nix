@@ -32,6 +32,85 @@ let
     ${builtins.readFile ../../scripts/t3/update_hosts_block.sh}
   '';
 
+  # Tinycast stores each hotkey as a JSON string; Carbon modifier 2048 is Option and 6144 is Control+Option.
+  tinycastHotkeyJson =
+    modifiers: keyCode:
+    builtins.toJSON {
+      combo._0 = {
+        carbonKeyCode = keyCode;
+        carbonModifiers = modifiers;
+      };
+    };
+  # A list, not an attrset, because Tinycast lists bound apps in this order.
+  tinycastAppHotkeys = [
+    {
+      bundleId = "org.nixos.t3code-desktop";
+      keyCode = 38; # J
+    }
+    {
+      bundleId = "com.mitchellh.ghostty";
+      keyCode = 40; # K
+    }
+    {
+      bundleId = "com.1password.1password";
+      keyCode = 35; # P
+    }
+    {
+      bundleId = "com.openai.codex";
+      keyCode = 32; # U
+    }
+    {
+      bundleId = "com.apple.finder";
+      keyCode = 3; # F
+    }
+    {
+      bundleId = "com.tinyspeck.slackmacgap";
+      keyCode = 1; # S
+    }
+    {
+      bundleId = "net.sourceforge.skim-app.skim";
+      keyCode = 37; # L
+    }
+    {
+      bundleId = "com.apple.mail";
+      keyCode = 46; # M
+    }
+    {
+      bundleId = "md.obsidian";
+      keyCode = 34; # I
+    }
+    {
+      bundleId = "dev.kdrag0n.MacVirt";
+      keyCode = 31; # O
+    }
+    {
+      bundleId = "com.apple.systempreferences";
+      keyCode = 43; # ,
+    }
+    {
+      bundleId = "com.hnc.Discord";
+      keyCode = 2; # D
+    }
+    {
+      bundleId = "company.thebrowser.dia";
+      keyCode = 14; # E
+    }
+  ];
+  tinycastWindowHotkeys = {
+    "bottom-half" = 38; # J
+    "bottom-left-quarter" = 20; # 3
+    "bottom-right-quarter" = 21; # 4
+    "left-half" = 4; # H
+    "maximize" = 8; # C
+    "next-display" = 124; # Right arrow
+    "previous-display" = 123; # Left arrow
+    "right-half" = 37; # L
+    "toggle-fullscreen" = 3; # F
+    "top-half" = 40; # K
+    "top-left-quarter" = 18; # 1
+    "top-right-quarter" = 19; # 2
+  };
+
   # Homebrew refuses to load items from third-party taps until they are
   # trusted. `brew bundle --cleanup` replaces the whole trust store with
   # entries derived from Brewfile `trusted:` options, so this file only
@@ -282,6 +361,98 @@ in
         "OfficeExperiencesDownloadingContentPreference" = false;
         "OptionalConnectedExperiencesPreference" = false;
       };
+      # Tinycast: launcher with per-app hotkeys. Window frames, panel state, binary values
+      # (aiDefaultModel) and Quicklinks (kept in sqlite) are left to the app.
+      "com.abueammar.tinycast" = {
+        "appearance" = "system";
+        "appleShortcutsEnabled" = false;
+        "autoJoinConfirms" = true;
+        "boundAppBundleIDs" = map (app: app.bundleId) tinycastAppHotkeys;
+        "boundCustomCommandIDs" = [ ];
+        "boundCustomWindowSizeIDs" = [ ];
+        "boundQuickActionIDs" = [ ];
+        "boundWindowLayoutIDs" = [ ];
+        "boundWindowRoomIDs" = [ ];
+        "calculatorNumberStyle" = "system";
+        "calendarIncludesTomorrow" = true;
+        "calendarLauncherLimit" = 5;
+        "calendarMenuBarDisplay" = 0;
+        "calendarShowInLauncher" = true;
+        "clipboardDefaultAction" = "paste";
+        "clipboardDisabledApps" = [
+          "com.apple.keychainaccess"
+          "com.apple.Passwords"
+        ];
+        "clipboardEnabled" = true;
+        "clipboardRetentionDays" = 90;
+        "compactMode" = false;
+        "customCommandsEnabled" = false;
+        "customCommandsShowInLauncher" = true;
+        "emojiGridColumns" = 8;
+        "emojiSkinTone" = "none";
+        "escapeKeyBehavior" = "navigateBackOrClose";
+        "extensionsShowInLauncher" = true;
+        "favoriteApps" = [ ];
+        "fileSearchEnabled" = true;
+        "fileSearchIgnorePatterns" = [ ];
+        "fileSearchScopes" = [ "~" ];
+        "hiddenLauncherItems" = [ ];
+        "hiddenLauncherKinds" = [ ];
+        "hideCurrentEvent" = -1;
+        "hotkey.command:clipboard-history" = tinycastHotkeyJson 2048 8;
+        "hotkey.togglePalette" = tinycastHotkeyJson 2048 49;
+        "hyperKeyIncludesShift" = true;
+        "hyperKeyPhysicalKey" = "none";
+        "hyperKeyQuickPress" = "none";
+        "interfaceSize" = "standard";
+        "joinWindowMinutes" = 5;
+        "launcherAliases" = { };
+        "launcherSearchScopes" = [
+          "/Applications"
+          "/Applications/Utilities"
+          "/System/Applications"
+          "/System/Applications/Utilities"
+          "/System/Library/CoreServices/Applications"
+          "/System/Volumes/Preboot/Cryptexes/App/System/Applications"
+          "/System/Library/CoreServices/Finder.app"
+          "~/Applications"
+        ];
+        "menuBarEvents" = 0;
+        "menuBarLinkedEventsOnly" = true;
+        "menuSearchDisabledApps" = [ ];
+        "menuSearchShowsAppleMenu" = false;
+        "navigationEnabled" = false;
+        "notesEnabled" = false;
+        "notesRendersMarkdown" = true;
+        "notesShowsFormattingBar" = true;
+        "openOnCursorScreen" = true;
+        "paletteDraggable" = false;
+        "paletteTransparency" = 0;
+        "popToRootTimeout" = 90;
+        "quicklinkConfirmsBeforeDelete" = true;
+        "quicklinkOpensNewWindow" = false;
+        "quicklinkSelectionFallback" = "ask";
+        "quicklinksEnabled" = true;
+        "quicklinksShowInLauncher" = true;
+        "showInMenuBar" = false;
+        "snippetsShowInLauncher" = true;
+        "supportReminders" = true;
+        "windowLayoutsShowInLauncher" = true;
+        "windowManagementCycleMode" = "off";
+        "windowManagementEnabled" = true;
+        "windowManagementGap" = 0;
+        "windowManagementShowInLauncher" = true;
+      }
+      // builtins.listToAttrs (
+        map (app: {
+          name = "hotkey.app.${app.bundleId}";
+          value = tinycastHotkeyJson 2048 app.keyCode;
+        }) tinycastAppHotkeys
+      )
+      // lib.mapAttrs' (
+        command: keyCode:
+        lib.nameValuePair "hotkey.windowCommand.${command}" (tinycastHotkeyJson 6144 keyCode)
+      ) tinycastWindowHotkeys;
       # Homerow: keyboard-driven macOS navigation
       "com.superultra.Homerow" = {
         "launch-at-login" = true;
