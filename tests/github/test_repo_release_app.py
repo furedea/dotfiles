@@ -163,7 +163,7 @@ def test_configure_warns_without_registering_a_secret_when_the_item_holds_no_pri
     with_stored_key(release, executable, [{"id": "notes", "label": "notes", "type": "STRING", "value": "no key here"}])
     result = configure(run_cli)
     assert result.returncode == 0, result.stderr
-    assert "holds no PEM private key" in result.stderr
+    assert "holds no readable PEM private key" in result.stderr
     assert "repo release-app register" in result.stderr
     assert "no key here" not in result.stdout + result.stderr
     assert gh_calls(release, "variable", "set") and not gh_calls(release, "secret", "set")
@@ -176,7 +176,9 @@ def test_configure_warns_that_the_item_was_not_found_when_it_does_not_exist(
     executable("op", OP_STUB)
     result = configure(run_cli)
     assert result.returncode == 0, result.stderr
-    assert "not found" in result.stderr and "holds no PEM private key" not in result.stderr
+    assert (
+        "not found or could not be read" in result.stderr and "holds no readable PEM private key" not in result.stderr
+    )
     assert not gh_calls(release, "secret", "set")
 
 
@@ -220,7 +222,7 @@ def test_a_document_without_a_pem_key_is_reported_without_printing_its_content(
     with_stored_document(release, executable, "just some notes\n")
     result = configure(run_cli)
     assert result.returncode == 0, result.stderr
-    assert "holds no PEM private key" in result.stderr
+    assert "holds no readable PEM private key" in result.stderr
     assert "just some notes" not in result.stdout + result.stderr
     assert not gh_calls(release, "secret", "set")
 

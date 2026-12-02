@@ -71,7 +71,7 @@ def stored_key() -> str:
         raise ReleaseKeyUnavailableError("1Password (op) is not installed")
     raw_item = review_token.read_secret_output(["op", "item", "get", KEY_ITEM_TITLE, "--format", "json", "--reveal"])
     if raw_item is None:
-        raise ReleaseKeyUnavailableError(f"the 1Password item {KEY_ITEM_TITLE!r} was not found")
+        raise ReleaseKeyUnavailableError(f"the 1Password item {KEY_ITEM_TITLE!r} was not found or could not be read")
     item = parse_item(raw_item)
     candidates = [field.get("value") for field in item.get("fields", []) if isinstance(field, dict)]
     if item.get("category") == "DOCUMENT":
@@ -80,7 +80,7 @@ def stored_key() -> str:
         if isinstance(value, str) and PEM_PRIVATE_KEY.match(value.strip()):
             return value.strip() + "\n"
     raise ReleaseKeyUnavailableError(
-        f"the 1Password item {KEY_ITEM_TITLE!r} holds no PEM private key, as a field or as a Document"
+        f"the 1Password item {KEY_ITEM_TITLE!r} holds no readable PEM private key, as a field or as a Document"
     )
 
 

@@ -322,7 +322,7 @@ that reads the secret first, then run `repo configure`. It sets the Actions vari
 `Release app private key` as the Actions secret `RELEASE_APP_PRIVATE_KEY` (on stdin
 only). The key may be stored as a field or as a 1Password Document; a file attached to
 another kind of item is not read. When the key cannot be read, it warns with the cause
-(1Password missing, item not found, or no PEM key in the item) and continues.
+(1Password missing, item not found or unreadable, or no readable PEM key in the item) and continues.
 `furedea-release` is installed on all of the owner's repositories, so nothing per
 repository is needed. After rotating the key in 1Password, register it again on every
 owned repository that releases with `repo release-app register`, which applies the same
