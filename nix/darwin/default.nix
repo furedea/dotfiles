@@ -41,6 +41,7 @@ let
         carbonModifiers = modifiers;
       };
     };
+  tinycastRetiredT3BundleId = "org.nixos.T3 Code (Beta)";
   # A list, not an attrset, because Tinycast lists bound apps in this order.
   tinycastAppHotkeys = [
     {
@@ -510,6 +511,10 @@ in
     /usr/libexec/PlistBuddy \
       -c "Add :AppleSymbolicHotKeys:64:enabled bool false" \
       "$userHome/Library/Preferences/com.apple.symbolichotkeys.plist" 2>/dev/null || true
+
+    # CustomUserPreferences never deletes keys, so drop the hotkey of T3 Code's retired bundle ID.
+    launchctl asuser "$(id -u -- "$user")" sudo --user="$user" -- \
+      defaults delete com.abueammar.tinycast "hotkey.app.${tinycastRetiredT3BundleId}" 2>/dev/null || true
 
     # Disable automatic macOS updates (system-level, written to /Library/Preferences/)
     defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates -bool false
