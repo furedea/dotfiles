@@ -91,10 +91,20 @@ function git_common_dir() {
   [[ "$_error" == *"not a git repository"* ]] || fail "git could not inspect the repository: $_error"
 }
 
+# The .git file of a linked worktree or submodule checkout, which holds the path of its git directory.
+# Empty when the top level of the work tree has a .git directory, or outside a repository.
+function git_pointer_file() {
+  local _top
+  _top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  [[ -n "$_top" && -f "$_top/.git" ]] && printf '%s\n' "$_top/.git"
+  return 0
+}
+
 function compose_settings() {
   local _launch_dir="$1"
   local _git_dir="$2"
-  jq --arg launch_dir "$_launch_dir" --arg git_dir "$_git_dir" '
+  local _git_file="$3"
+  jq --arg launch_dir "$_launch_dir" --arg git_dir "$_git_dir" --arg git_file "$_git_file" '
     .filesystem.allowWrite += [$launch_dir]
     | if $git_dir == "" then .
       else
@@ -104,11 +114,16 @@ function compose_settings() {
             $git_dir + "/config",
             $git_dir + "/config.worktree",
             $git_dir + "/worktrees/*/config.worktree",
+            $git_dir + "/worktrees/*/commondir",
+            $git_dir + "/worktrees/*/gitdir",
             $git_dir + "/modules/**/hooks",
             $git_dir + "/modules/**/config",
-            $git_dir + "/modules/**/config.worktree"
+            $git_dir + "/modules/**/config.worktree",
+            $git_dir + "/modules/**/commondir",
+            $git_dir + "/modules/**/gitdir"
           ]
       end
+    | if $git_file == "" then . else .filesystem.denyWrite += [$git_file] end
   ' "$POLICY"
 }
 
@@ -144,11 +159,14 @@ function main() {
   local _git_dir
   _git_dir="$(git_common_dir)"
   require_plain_path "the Git directory" "$_git_dir"
+  local _git_file
+  _git_file="$(git_pointer_file)"
+  require_plain_path "the .git file" "$_git_file"
 
   local _settings
   _settings="$(mktemp "${TMPDIR:-/tmp}/sandbox-settings.XXXXXX")"
   trap 'rm -f "$_settings"' EXIT
-  compose_settings "$_launch_dir" "$_git_dir" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
+  compose_settings "$_launch_dir" "$_git_dir" "$_git_file" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
   settings_are_sound <"$_settings" || fail "policy lacks a required protection or is malformed: $POLICY"
 
   # srt runs the agent as a child, so the settings file is removed once it exits.

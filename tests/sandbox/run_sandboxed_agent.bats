@@ -105,7 +105,18 @@ function assert_not_started() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/hooks") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/config") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/config.worktree") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/commondir") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/gitdir") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_linked"'/.git") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/config.worktree") != null')" = true ]
+}
+
+@test "a repository with a .git directory has no .git file to protect" {
+  git init --quiet "$PHYSICAL_TMPDIR/plain"
+
+  run_launcher_in "$PHYSICAL_TMPDIR/plain"
+
+  [ "$(settings '.filesystem.denyWrite | map(select(endswith("/plain/.git"))) | length')" = 0 ]
 }
 
 @test "from a subdirectory of a repository the .git of the repository is writable" {
