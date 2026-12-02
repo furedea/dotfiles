@@ -131,17 +131,23 @@ function git_metadata_dirs() {
 }
 
 # The paths a single-* write deny of the policy matches now, NUL-separated (a ~ is the home directory).
+# The glob is expanded by bash itself, with word splitting off so a space in a path stays in it; the
+# compgen builtin is not used because the bash that Nix runs the launcher with is built without it.
 function existing_single_star_matches() {
   local _home _pattern _match
+  local IFS=
   _home="$(cd "$HOME" && pwd -P)"
-  while IFS= read -r _pattern; do
+  shopt -s nullglob
+  while read -r _pattern; do
     # The policy spells the home directory as a literal tilde, as srt reads it.
     # shellcheck disable=SC2088
     [[ "$_pattern" != "~/"* ]] || _pattern="$_home/${_pattern#"~/"}"
-    while IFS= read -r _match; do
+    # shellcheck disable=SC2086
+    for _match in $_pattern; do
       printf '%s\0' "$_match"
-    done < <(compgen -G "$_pattern" || true)
+    done
   done < <(jq -r '.filesystem.denyWrite[] | strings | select(test("^[^*]*[*][^*]*$"))' "$POLICY")
+  shopt -u nullglob
 }
 
 # Everything that is denied by its exact path because it exists at launch, NUL-separated.
