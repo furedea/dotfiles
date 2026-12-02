@@ -64,7 +64,7 @@ def uses_one_password() -> bool:
         return False
     probe = subprocess.run(["op", "whoami"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     if probe.returncode != 0:
-        raise ValueError("repo review-token: 1Password is not signed in; run `op signin` and retry")
+        raise ValueError("repo: 1Password is not signed in; run `op signin` and retry")
     return True
 
 
