@@ -314,6 +314,16 @@ required. See [ADR-0039](docs/adr/0039_require_human_approval_on_main.md) and
 published from then on cannot change; releases published earlier stay mutable.
 A refused request only warns.
 
+`repo configure` sets up the release App (`furedea-release`) on a repository
+whose default-branch workflows reference `secrets.RELEASE_APP_PRIVATE_KEY`; other
+repositories are skipped. It sets the Actions variable `RELEASE_APP_CLIENT_ID`,
+registers the private key from the 1Password item `Release app private key` as the
+Actions secret `RELEASE_APP_PRIVATE_KEY` (on stdin only), and adds the repository to
+the App's installation when that covers selected repositories. When the installation
+cannot be changed, it prints the manual step. After rotating the key in 1Password,
+register it again on every owned repository that releases with
+`repo release-app register`. The agents' token App and its key are never used here.
+
 A name without an owner defaults to the authenticated GitHub user. Run
 `repo --help` or `repo -h` for the command overview. The commands are covered
 by Python unit and CLI integration tests under `tests/github/`.
