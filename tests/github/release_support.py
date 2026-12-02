@@ -14,6 +14,10 @@ AGENT_ITEM = "Agent app private key"
 PEM_LABEL = "RSA PRIVATE" + " KEY"
 KEY = f"-----BEGIN {PEM_LABEL}-----\nFAKEKEYBODY0123456789\n-----END {PEM_LABEL}-----\n"
 RELEASING_WORKFLOW = "jobs:\n  release:\n    secrets:\n      app_private_key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}\n"
+MENTIONING_WORKFLOW = (
+    "# store RELEASE_APP_PRIVATE_KEY in Actions secrets: secrets.RELEASE_APP_PRIVATE_KEY\n"
+    "jobs:\n  ci:\n    env:\n      NOTE: RELEASE_APP_PRIVATE_KEY is not used here\n"
+)
 PLAIN_WORKFLOW = "jobs:\n  ci:\n    runs-on: ubuntu-latest\n"
 
 FAKE_RUNTIME = """

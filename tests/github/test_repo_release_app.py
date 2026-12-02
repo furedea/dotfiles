@@ -7,6 +7,7 @@ from tests.github.release_support import (
     AGENT_CLIENT_ID,
     AGENT_ITEM,
     KEY,
+    MENTIONING_WORKFLOW,
     OP_STUB,
     PLAIN_WORKFLOW,
     RELEASE_CLIENT_ID,
@@ -62,6 +63,32 @@ def test_configure_skips_a_repository_whose_workflows_do_not_reference_the_secre
     assert not gh_calls(release, "variable") and not gh_calls(release, "secret")
     assert not release_item_reads(release)
     assert "Created ruleset on furedea/alpha" in result.stdout
+
+
+def test_configure_skips_a_repository_that_only_mentions_the_secret_name(
+    run_cli: CliRunner, release: Path, executable: StubWriter
+) -> None:
+    with_workflow(release, "alpha", MENTIONING_WORKFLOW)
+    with_stored_key(release, executable)
+    result = configure(run_cli)
+    assert result.returncode == 0, result.stderr
+    assert "Skipped release App setup on furedea/alpha" in result.stdout
+    assert not release_item_reads(release)
+    assert not gh_calls(release, "secret")
+
+
+@pytest.mark.parametrize(
+    "expression", ["${{ secrets.RELEASE_APP_PRIVATE_KEY }}", "${{ secrets['RELEASE_APP_PRIVATE_KEY'] }}"]
+)
+def test_configure_recognizes_every_form_of_secret_expression(
+    run_cli: CliRunner, release: Path, executable: StubWriter, expression: str
+) -> None:
+    with_workflow(release, "alpha", f"jobs:\n  release:\n    secrets:\n      app: {expression}\n")
+    with_stored_key(release, executable)
+    with_installations(release, release_installation("all"))
+    result = configure(run_cli)
+    assert result.returncode == 0, result.stderr
+    assert len(gh_calls(release, "secret", "set")) == 1
 
 
 def test_configure_skips_a_repository_without_workflows_and_never_touches_1password(

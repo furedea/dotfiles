@@ -18,13 +18,14 @@ CLIENT_ID_VARIABLE = "RELEASE_APP_CLIENT_ID"
 KEY_ACTIONS_ENTRY = "RELEASE_APP_PRIVATE_KEY"
 KEY_ITEM_TITLE = "Release app private key"
 WORKFLOWS_DIRECTORY = ".github/workflows"
+SECRET_REFERENCE = re.compile(rf"\bsecrets(?:\.|\[\s*['\"]){KEY_ACTIONS_ENTRY}\b")
 PEM_PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
 INSTALL_URL = f"https://github.com/apps/{APP_SLUG}/installations/new"
 SETTINGS_URL = "https://github.com/settings/installations"
 
 
 def releases_with_app(repository: str) -> bool:
-    """Report whether a workflow on the default branch references the release App's secret.
+    """Report whether a workflow on the default branch reads the release App's secret.
 
     That reference is the evidence that the repository releases through the App; a release-please configuration
     alone is not, since some repositories run release-please with their own token.
@@ -40,9 +41,15 @@ def releases_with_app(repository: str) -> bool:
             return False
         raise subprocess.CalledProcessError(listing.returncode, listing.args, stderr=listing.stderr)
     return any(
-        KEY_ACTIONS_ENTRY in review_token.output("gh", "api", *raw_content(repository, name))
+        references_key(review_token.output("gh", "api", *raw_content(repository, name)))
         for name in listing.stdout.split()
     )
+
+
+def references_key(workflow: str) -> bool:
+    """Report whether a workflow reads the Actions entry through a secrets expression, ignoring comment lines."""
+    code = (line for line in workflow.splitlines() if not line.lstrip().startswith("#"))
+    return any(SECRET_REFERENCE.search(line) for line in code)
 
 
 def raw_content(repository: str, workflow: str) -> list[str]:
