@@ -1,8 +1,3 @@
----
-status: accepted
-date: 2026-09-13
----
-
 # ADR-0026: Use Python for automation logic
 
 In the context of personal hooks and command helpers handling structured input, policy decisions,

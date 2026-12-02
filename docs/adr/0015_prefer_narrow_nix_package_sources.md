@@ -1,8 +1,3 @@
----
-status: accepted
-date: 2026-08-24
----
-
 # ADR-0015: Prefer narrow Nix package sources
 
 In the context of sourcing user-facing CLI packages from stable Nixpkgs,

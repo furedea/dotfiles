@@ -1,9 +1,3 @@
----
-status: proposed
-date: 2026-11-26
-related: [ADR-0045, ADR-0051]
----
-
 # ADR-0053: Sync atuin through a self-hosted server on MacBook Pro
 
 ## Context and Problem Statement
@@ -29,7 +23,7 @@ server the same way history does.
 
 Chosen option: "Self-host the server on MacBook Pro", because it keeps both shell history sync and
 the threads on the two Macs while the data stays on hardware the owner controls. It follows the
-pattern of the former Hister server (ADR-0018) and the T3 server (ADR-0045).
+pattern of the former Hister server (ADR-0051) and the T3 server (ADR-0045).
 
 - A host flag (`enableAtuinServer`, true for `mbp` only) adds a launchd agent running
     `atuin-server start` with SQLite under `~/.local/state/atuin-server`, bound to `127.0.0.1:8888`,
@@ -57,3 +51,6 @@ pattern of the former Hister server (ADR-0018) and the T3 server (ADR-0045).
     tailnet ACL must allow `tcp:8444` to MacBook Pro.
 - Bad, because the server and the client share a version only through the same nixpkgs source; a
     nixpkgs change that splits them would need this package to follow.
+
+Related: [ADR-0045](0045_run_one_t3_server_on_macbook_pro_under_launchd.md),
+[ADR-0051](0051_remove_hister.md).

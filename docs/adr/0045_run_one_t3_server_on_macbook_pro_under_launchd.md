@@ -1,9 +1,3 @@
----
-status: accepted
-date: 2026-11-22
-related: [ADR-0018, ADR-0041]
----
-
 # Run one T3 server on MacBook Pro under launchd
 
 ## Context and Problem Statement
@@ -21,12 +15,15 @@ exclusive lock on `server-owner.sqlite` and exits 78. Issue #489 tracks the work
 - Keep the desktop-owned server and reach it from other devices.
 - T3 Connect, the vendor relay.
 - `t3 up` / `t3 service install`, T3's own service installer.
+- Replace T3 Code with the Herdr desktop app (`herdr-app`). It was installed beside T3 Code for a while, with
+    its telemetry off, until the owner kept T3 Code as the main client and removed the app and its settings
+    merge; the Herdr terminal UI stays.
 
 ## Decision Outcome
 
 Chosen option: "A launchd user agent on MacBook Pro runs `t3 serve` on loopback, Tailscale Serve
 publishes HTTPS 8443, and every desktop app is a client", because it keeps threads running when no
-app is open, keeps state in the existing `~/.t3`, and reuses the shape of ADR-0018: one server on the
+app is open, keeps state in the existing `~/.t3`, and reuses the shape of the former Hister server (ADR-0051): one server on the
 home machine, loopback bind, Tailscale Serve, a host flag in `flake.nix`. The agent runs the Nix
 `t3` (whose Codex is the signed release of ADR-0041) with an explicit `HOME` and `PATH`; the server
 uses port 3774 so it never meets the desktop's own 3773. `pmset -c sleep 0` keeps the machine awake
@@ -67,3 +64,6 @@ The other options lose on one point each:
 Accepted after the real-device check in Issue #489: MacBook Pro, MacBook Air, and the iPhone app are
 paired, a thread kept running and completed with the MacBook Pro desktop app quit, and approvals
 answered from the MacBook Air desktop app and the iPhone app let the thread continue.
+
+Related: [ADR-0041](0041_package_codex_from_the_signed_release.md),
+[ADR-0051](0051_remove_hister.md).

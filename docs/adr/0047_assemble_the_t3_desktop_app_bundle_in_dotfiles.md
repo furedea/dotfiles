@@ -1,9 +1,3 @@
----
-status: proposed
-date: 2026-11-22
-related: [ADR-0041]
----
-
 # Assemble the T3 desktop app bundle in dotfiles
 
 ## Context and Problem Statement
@@ -39,3 +33,5 @@ name and icon in place with no date.
 - Bad, because the store holds a second, ad-hoc signed copy of `Electron.app`, and macOS asks for
     notification permission again after the identifier and signature change.
 - Revert to the `llm-agents` package once upstream assembles a T3-named bundle itself.
+
+Related: [ADR-0041](0041_package_codex_from_the_signed_release.md).
