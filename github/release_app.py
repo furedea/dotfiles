@@ -18,6 +18,7 @@ CLIENT_ID = "Iv23li3IPOcxMB0DwJqh"
 CLIENT_ID_VARIABLE = "RELEASE_APP_CLIENT_ID"
 KEY_ACTIONS_ENTRY = "RELEASE_APP_PRIVATE_KEY"
 KEY_ITEM_TITLE = "Release app private key"
+DOCUMENT_CATEGORY = "DOCUMENT"
 WORKFLOWS_DIRECTORY = ".github/workflows"
 SECRET_REFERENCE = re.compile(rf"\bsecrets(?:\.|\[\s*['\"]){KEY_ACTIONS_ENTRY}\b")
 PEM_PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
@@ -67,21 +68,29 @@ def stored_key() -> str:
     Raises ReleaseKeyUnavailableError when 1Password is absent, the item is missing, or it holds no PEM key. A key
     attached as a file to a non-Document item is not read: `op document get` serves Documents only.
     """
-    if not review_token.uses_one_password():
-        raise ReleaseKeyUnavailableError("1Password (op) is not installed")
-    raw_item = review_token.read_secret_output(["op", "item", "get", KEY_ITEM_TITLE, "--format", "json", "--reveal"])
-    if raw_item is None:
-        raise ReleaseKeyUnavailableError(f"the 1Password item {KEY_ITEM_TITLE!r} was not found or could not be read")
-    item = parse_item(raw_item)
+    item = read_key_item()
     candidates = [field.get("value") for field in item.get("fields", []) if isinstance(field, dict)]
-    if item.get("category") == "DOCUMENT":
+    if item.get("category") == DOCUMENT_CATEGORY:
         candidates.append(review_token.read_secret_output(["op", "document", "get", KEY_ITEM_TITLE]))
     for value in candidates:
         if isinstance(value, str) and PEM_PRIVATE_KEY.match(value.strip()):
             return value.strip() + "\n"
     raise ReleaseKeyUnavailableError(
-        f"the 1Password item {KEY_ITEM_TITLE!r} holds no readable PEM private key, as a field or as a Document"
+        f"cannot read the release App private key: item {KEY_ITEM_TITLE!r} holds no readable PEM private key, "
+        "as a field or as a Document"
     )
+
+
+def read_key_item() -> dict:
+    """Fetch the release App's 1Password item as parsed JSON, or raise with the cause."""
+    if not review_token.uses_one_password():
+        raise ReleaseKeyUnavailableError("cannot read the release App private key: 1Password (op) is not installed")
+    raw_item = review_token.read_secret_output(["op", "item", "get", KEY_ITEM_TITLE, "--format", "json", "--reveal"])
+    if raw_item is None:
+        raise ReleaseKeyUnavailableError(
+            f"cannot read the release App private key: item {KEY_ITEM_TITLE!r} was not found or could not be read"
+        )
+    return parse_item(raw_item)
 
 
 def parse_item(raw_item: str) -> dict:
