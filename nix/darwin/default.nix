@@ -14,7 +14,7 @@ let
   omlxFormula = "${omlxTap}/omlx";
 
   t3Telemetry = import ../t3_telemetry.nix;
-  t3Policy = pkgs.writeText "t3code-policy.json" (builtins.toJSON t3Telemetry.policy);
+  t3Policy = t3Telemetry.policyJson pkgs;
   # Telemetry endpoints of apps: PostHog cloud ingestion (embedded in Homerow),
   # the Nani favicon proxy f.kiok.jp, which receives the origin of viewed pages, and the
   # Herdr app's daily usage report.

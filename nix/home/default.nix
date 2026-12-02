@@ -771,7 +771,7 @@ in
         ProgramArguments = [
           "/bin/sh"
           "-c"
-          "/bin/launchctl setenv ${t3Telemetry.envName} ${t3Telemetry.envValue} && /bin/launchctl setenv ${t3Telemetry.otelEnvName} ${t3Telemetry.otelEnvValue}"
+          "/bin/launchctl setenv ${t3Telemetry.envName} ${t3Telemetry.envValue} && /bin/launchctl setenv ${t3Telemetry.otelEnvName} ${t3Telemetry.otelEnvValue} && /bin/launchctl setenv ${t3Telemetry.doNotTrackEnvName} ${t3Telemetry.doNotTrackEnvValue}"
         ];
         RunAtLoad = true;
       };
@@ -820,6 +820,7 @@ in
           T3CODE_PORT = t3ServerPort;
           ${t3Telemetry.envName} = t3Telemetry.envValue;
           ${t3Telemetry.otelEnvName} = t3Telemetry.otelEnvValue;
+          ${t3Telemetry.doNotTrackEnvName} = t3Telemetry.doNotTrackEnvValue;
         };
         WorkingDirectory = config.home.homeDirectory;
         # Provider sessions need the login Keychain, which only the Aqua session has.

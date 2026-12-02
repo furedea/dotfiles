@@ -35,3 +35,5 @@ export AGENT_BROWSER_NO_VERSION_CHECK=1
 export T3CODE_TELEMETRY_ENABLED=false
 # Belt and braces: relay tracing also stops when T3 OTel export is disabled (ADR-0048).
 export T3CODE_OTEL_SDK_DISABLED=true
+# T3 Code 0.1.13+ honors the cross-tool opt-out and the desktop app forwards it too (ADR-0048).
+export DO_NOT_TRACK=1
