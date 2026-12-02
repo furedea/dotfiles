@@ -67,3 +67,19 @@ function run_agent_script() {
   run_agent_script "$_linked" 'echo x >>"'"$_primary"'/.git/config"'
   [ "$status" -ne 0 ]
 }
+
+# srt re-parses the command through a shell, so the agent's arguments must arrive as they were given.
+@test "arguments with spaces and shell metacharacters reach the agent unchanged" {
+  cd "$HOME/work" || return 1
+
+  run --separate-stderr env \
+    SANDBOX_AGENT_NAME=pi \
+    SANDBOX_AGENT_BIN=/usr/bin/printf \
+    SANDBOX_POLICY="$POLICY" \
+    SANDBOX_SRT_BIN="$(command -v srt)" \
+    SANDBOX_TOOLS_PATH="$(dirname "$(command -v jq)"):$(dirname "$(command -v git)"):/usr/bin:/bin" \
+    bash "$SCRIPT" '%s\n' 'a b' '$(echo x)' ';' '-c' '--help'
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '%s\n' 'a b' '$(echo x)' ';' '-c' '--help')" ]
+}
