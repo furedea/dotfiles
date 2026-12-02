@@ -245,7 +245,9 @@ function main() {
   compose_settings "$_launch_dir" "$_git_dir" "$_exact_denies" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
   settings_are_sound <"$_settings" || fail "policy lacks a required protection or is malformed: $POLICY"
 
-  # srt runs the agent as a child, so the settings file is removed once it exits.
+  # srt runs the agent as a child, so the settings file is removed once it exits. The arguments need no
+  # quoting here: after "--", srt 0.0.83 single-quotes each one (dist/cli.js, quote(commandArgs)) before
+  # its own bash -c, so they reach the agent as given. tests/sandbox/enforcement.bats checks that.
   local _status=0
   PATH="$CALLER_PATH" "$SRT_BIN" --settings "$_settings" -- "$AGENT_BIN" "$@" || _status=$?
   exit "$_status"

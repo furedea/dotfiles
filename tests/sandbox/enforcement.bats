@@ -68,7 +68,7 @@ function run_agent_script() {
   [ "$status" -ne 0 ]
 }
 
-# srt re-parses the command through a shell, so the agent's arguments must arrive as they were given.
+# srt hands the command to bash -c after single-quoting each argument; this checks that nothing is lost or re-split.
 @test "arguments with spaces and shell metacharacters reach the agent unchanged" {
   cd "$HOME/work" || return 1
 
