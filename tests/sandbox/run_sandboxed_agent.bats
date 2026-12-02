@@ -9,6 +9,8 @@ setup() {
   AGENT_STUB="$BATS_TEST_TMPDIR/agent"
   SRT_STUB="$BATS_TEST_TMPDIR/srt"
   POLICY="$BATS_TEST_TMPDIR/policy.json"
+  # The launcher resolves symbolic links in its launch directory, so the tests build paths from the resolved temp dir.
+  PHYSICAL_TMPDIR="$(physical_path "$BATS_TEST_TMPDIR")"
   WORK="$BATS_TEST_TMPDIR/work"
   export FAKE_LOG_DIR="$BATS_TEST_TMPDIR/log"
   mkdir -p "$WORK" "$FAKE_LOG_DIR"
@@ -91,11 +93,9 @@ function assert_not_started() {
 }
 
 @test "in a linked worktree the primary .git is writable but its hooks and config are not" {
-  local _primary="$BATS_TEST_TMPDIR/primary"
-  local _linked="$BATS_TEST_TMPDIR/linked"
+  local -r _primary="$PHYSICAL_TMPDIR/primary"
+  local -r _linked="$PHYSICAL_TMPDIR/linked"
   create_linked_worktree "$_primary" "$_linked"
-  _primary="$(physical_path "$_primary")"
-  _linked="$(physical_path "$_linked")"
 
   run_launcher_in "$_linked"
 
@@ -108,11 +108,9 @@ function assert_not_started() {
 }
 
 @test "from a subdirectory of a repository the .git of the repository is writable" {
-  local _primary="$BATS_TEST_TMPDIR/primary"
-  local _linked="$BATS_TEST_TMPDIR/linked"
+  local -r _primary="$PHYSICAL_TMPDIR/primary"
+  local -r _linked="$PHYSICAL_TMPDIR/linked"
   create_linked_worktree "$_primary" "$_linked"
-  _primary="$(physical_path "$_primary")"
-  _linked="$(physical_path "$_linked")"
   mkdir "$_primary/sub"
 
   run_launcher_in "$_primary/sub"
