@@ -40,7 +40,8 @@ wrapping it whole is the only method used for it.
     APIs are reachable.
 - At launch the script adds the launch directory and the Git common directory to the write roots.
     In a linked worktree the common directory is the primary checkout's `.git`, which holds the
-    commits; its `hooks`, `config`, and `worktrees/*/config.worktree` stay write-denied.
+    commits; its `hooks`, `config`, and `worktrees/*/config.worktree` stay write-denied, and so do the
+    `hooks`, `config`, and `config.worktree` of the submodules under `modules/`.
 - Before srt starts, the script checks the composed settings and refuses to launch, with a
     non-zero exit, when the policy is not valid JSON, a list is missing, filesystem enforcement is
     disabled, the credential read-denies or the Git and hook-state write-denies are absent, a write

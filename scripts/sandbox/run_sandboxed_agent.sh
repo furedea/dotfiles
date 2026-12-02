@@ -57,7 +57,8 @@ function require_narrow_launch_dir() {
 }
 
 # Empty outside a repository. In a linked worktree this is the primary checkout's .git, where
-# commits and branches are written, and it is not under the launch directory.
+# commits and branches are written, and it is not under the launch directory. Submodules keep
+# their own git directories under it, so their hooks and config are denied too.
 function git_common_dir() {
   git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true
 }
@@ -73,7 +74,10 @@ function compose_settings() {
         | .filesystem.denyWrite += [
             $git_dir + "/hooks",
             $git_dir + "/config",
-            $git_dir + "/worktrees/*/config.worktree"
+            $git_dir + "/worktrees/*/config.worktree",
+            $git_dir + "/modules/**/hooks",
+            $git_dir + "/modules/**/config",
+            $git_dir + "/modules/**/config.worktree"
           ]
       end
   ' "$POLICY"

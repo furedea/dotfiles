@@ -119,6 +119,23 @@ function assert_not_started() {
   [ "$(settings '.filesystem.allowWrite | index("'"$_primary"'/.git") != null')" = true ]
 }
 
+@test "the hooks and config of submodules under the .git are not writable either" {
+  local -r _primary="$PHYSICAL_TMPDIR/primary"
+  local -r _module="$PHYSICAL_TMPDIR/module"
+  create_linked_worktree "$_primary" "$PHYSICAL_TMPDIR/linked"
+  git init --quiet "$_module"
+  git -C "$_module" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
+  git -C "$_primary" -c protocol.file.allow=always submodule add --quiet "$_module" sub
+
+  run_launcher_in "$_primary"
+
+  [ "$status" -eq 0 ]
+  [ -d "$_primary/.git/modules/sub" ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/hooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/config") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/config.worktree") != null')" = true ]
+}
+
 @test "malformed JSON in the policy stops the launch" {
   printf '{"filesystem": ' >|"$POLICY"
 
