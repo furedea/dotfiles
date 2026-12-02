@@ -55,17 +55,15 @@ function run_agent_script() {
 }
 
 @test "in a linked worktree commits work but the primary hooks and config cannot be written" {
-  PRIMARY="$HOME/primary"
-  LINKED="$HOME/linked"
-  git init --quiet "$PRIMARY"
-  git -C "$PRIMARY" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
-  git -C "$PRIMARY" worktree add --quiet "$LINKED"
+  local _primary="$HOME/primary"
+  local _linked="$HOME/linked"
+  create_linked_worktree "$_primary" "$_linked"
 
-  run_agent_script "$LINKED" 'echo x >|file && git add file && git -c user.name=t -c user.email=t@example.com commit --quiet -m change'
+  run_agent_script "$_linked" 'echo x >|file && git add file && git -c user.name=t -c user.email=t@example.com commit --quiet -m change'
   [ "$status" -eq 0 ]
 
-  run_agent_script "$LINKED" 'echo x >|"'"$PRIMARY"'/.git/hooks/pre-commit"'
+  run_agent_script "$_linked" 'echo x >|"'"$_primary"'/.git/hooks/pre-commit"'
   [ "$status" -ne 0 ]
-  run_agent_script "$LINKED" 'echo x >>"'"$PRIMARY"'/.git/config"'
+  run_agent_script "$_linked" 'echo x >>"'"$_primary"'/.git/config"'
   [ "$status" -ne 0 ]
 }

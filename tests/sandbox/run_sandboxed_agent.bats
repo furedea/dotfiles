@@ -91,26 +91,34 @@ function assert_not_started() {
 }
 
 @test "in a linked worktree the primary .git is writable but its hooks and config are not" {
-  create_linked_worktree
+  local _primary="$BATS_TEST_TMPDIR/primary"
+  local _linked="$BATS_TEST_TMPDIR/linked"
+  create_linked_worktree "$_primary" "$_linked"
+  _primary="$(physical_path "$_primary")"
+  _linked="$(physical_path "$_linked")"
 
-  run_launcher_in "$LINKED"
+  run_launcher_in "$_linked"
 
   [ "$status" -eq 0 ]
-  [ "$(settings '.filesystem.allowWrite | index("'"$LINKED"'") != null')" = true ]
-  [ "$(settings '.filesystem.allowWrite | index("'"$PRIMARY"'/.git") != null')" = true ]
-  [ "$(settings '.filesystem.denyWrite | index("'"$PRIMARY"'/.git/hooks") != null')" = true ]
-  [ "$(settings '.filesystem.denyWrite | index("'"$PRIMARY"'/.git/config") != null')" = true ]
-  [ "$(settings '.filesystem.denyWrite | index("'"$PRIMARY"'/.git/worktrees/*/config.worktree") != null')" = true ]
+  [ "$(settings '.filesystem.allowWrite | index("'"$_linked"'") != null')" = true ]
+  [ "$(settings '.filesystem.allowWrite | index("'"$_primary"'/.git") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/hooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/config") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/config.worktree") != null')" = true ]
 }
 
 @test "from a subdirectory of a repository the .git of the repository is writable" {
-  create_linked_worktree
-  mkdir "$PRIMARY/sub"
+  local _primary="$BATS_TEST_TMPDIR/primary"
+  local _linked="$BATS_TEST_TMPDIR/linked"
+  create_linked_worktree "$_primary" "$_linked"
+  _primary="$(physical_path "$_primary")"
+  _linked="$(physical_path "$_linked")"
+  mkdir "$_primary/sub"
 
-  run_launcher_in "$PRIMARY/sub"
+  run_launcher_in "$_primary/sub"
 
-  [ "$(settings '.filesystem.allowWrite | index("'"$PRIMARY"'/sub") != null')" = true ]
-  [ "$(settings '.filesystem.allowWrite | index("'"$PRIMARY"'/.git") != null')" = true ]
+  [ "$(settings '.filesystem.allowWrite | index("'"$_primary"'/sub") != null')" = true ]
+  [ "$(settings '.filesystem.allowWrite | index("'"$_primary"'/.git") != null')" = true ]
 }
 
 @test "malformed JSON in the policy stops the launch" {

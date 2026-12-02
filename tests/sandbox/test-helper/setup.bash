@@ -1,4 +1,4 @@
-REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+readonly REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 export REPO_ROOT
 
 # A policy as the Nix module renders it, cut down to what the launcher checks.
@@ -50,13 +50,16 @@ EOS
   chmod 0700 "$AGENT_STUB" "$SRT_STUB"
 }
 
-# A primary checkout with one linked worktree; prints nothing, sets PRIMARY and LINKED.
+# A primary checkout at $1 with one linked worktree at $2.
 function create_linked_worktree() {
-  PRIMARY="$BATS_TEST_TMPDIR/primary"
-  LINKED="$BATS_TEST_TMPDIR/linked"
-  git init --quiet "$PRIMARY"
-  git -C "$PRIMARY" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
-  git -C "$PRIMARY" worktree add --quiet "$LINKED"
-  PRIMARY="$(cd "$PRIMARY" && pwd -P)"
-  LINKED="$(cd "$LINKED" && pwd -P)"
+  local _primary="$1"
+  local _linked="$2"
+  git init --quiet "$_primary"
+  git -C "$_primary" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
+  git -C "$_primary" worktree add --quiet "$_linked"
+}
+
+# The path with symbolic links resolved, as the launcher sees its launch directory.
+function physical_path() {
+  (cd "$1" && pwd -P)
 }
