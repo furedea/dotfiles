@@ -1162,7 +1162,7 @@ in
           DECLARED_POLICY_DSH = sandboxedAgent.policyFileFor "dsh";
         }
         ''
-          bats "$src/tests/sandbox"
+          bats --filter-tags '!macos' --print-output-on-failure "$src/tests/sandbox"
           touch $out
         '';
 

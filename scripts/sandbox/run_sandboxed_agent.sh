@@ -44,7 +44,9 @@ function require_executable() {
 # srt reads these characters as a pattern, so a directory named with them would be denied
 # or allowed as a different set of paths than the one that was meant.
 function require_plain_path() {
-  [[ "$2" != *[\*\?\[\]]* ]] || fail "$1 contains a glob character: $2"
+  # One quoted literal per character: a bracket expression here crashed bash 5.3 intermittently.
+  [[ "$2" != *'*'* && "$2" != *'?'* && "$2" != *'['* && "$2" != *']'* ]] ||
+    fail "$1 contains a glob character: $2"
 }
 
 # The launch directory is the write root; one that holds the home directory would make the
@@ -60,7 +62,12 @@ function require_narrow_launch_dir() {
 # commits and branches are written, and it is not under the launch directory. Submodules keep
 # their own git directories under it, so their hooks and config are denied too.
 function git_common_dir() {
-  git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true
+  local _error
+  git rev-parse --path-format=absolute --git-common-dir 2>/dev/null && return
+  # A failure other than "not a repository" (dubious ownership, a broken repository) must not read
+  # as "no repository", or the Git directory would be left without its hooks and config denies.
+  _error="$(env LC_ALL=C git rev-parse --git-dir 2>&1 >/dev/null || true)"
+  [[ "$_error" == *"not a git repository"* ]] || fail "git could not inspect the repository: $_error"
 }
 
 function compose_settings() {

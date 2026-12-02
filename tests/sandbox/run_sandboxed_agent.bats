@@ -29,7 +29,7 @@ function run_launcher() {
     SANDBOX_AGENT_BIN="$AGENT_STUB" \
     SANDBOX_POLICY="$POLICY" \
     SANDBOX_SRT_BIN="$SRT_STUB" \
-    SANDBOX_TOOLS_PATH="$(dirname "$(command -v jq)"):$(dirname "$(command -v git)"):/usr/bin:/bin" \
+    SANDBOX_TOOLS_PATH="${EXTRA_TOOLS_DIR:+$EXTRA_TOOLS_DIR:}$(dirname "$(command -v jq)"):$(dirname "$(command -v git)"):/usr/bin:/bin" \
     bash "$SCRIPT" "$@"
 }
 
@@ -134,6 +134,19 @@ function assert_not_started() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/hooks") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/config") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/config.worktree") != null')" = true ]
+}
+
+@test "a git failure other than not being in a repository stops the launch" {
+  EXTRA_TOOLS_DIR="$BATS_TEST_TMPDIR/fakebin"
+  mkdir "$EXTRA_TOOLS_DIR"
+  printf '#!/usr/bin/env bash\necho "fatal: detected dubious ownership in repository at /x" >&2\nexit 128\n' \
+    >|"$EXTRA_TOOLS_DIR/git"
+  chmod 0700 "$EXTRA_TOOLS_DIR/git"
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+  [[ "$stderr" == *"dubious ownership"* ]]
 }
 
 @test "malformed JSON in the policy stops the launch" {
