@@ -207,6 +207,43 @@ function assert_not_started() {
   [[ "$stderr" == *"could not list the submodules"* ]]
 }
 
+@test "the .git files of nested submodules are not writable either" {
+  local -r _primary="$PHYSICAL_TMPDIR/primary"
+  local -r _outer="$PHYSICAL_TMPDIR/outer"
+  local -r _inner="$PHYSICAL_TMPDIR/inner"
+  git init --quiet "$_inner"
+  git -C "$_inner" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
+  git init --quiet "$_outer"
+  git -C "$_outer" -c protocol.file.allow=always submodule add --quiet "$_inner" nested
+  git -C "$_outer" -c user.name=t -c user.email=t@example.com commit --quiet -m nested
+  git init --quiet "$_primary"
+  git -C "$_primary" -c protocol.file.allow=always submodule add --quiet "$_outer" sub
+  git -C "$_primary" -c protocol.file.allow=always submodule update --quiet --init --recursive
+  [ -f "$_primary/sub/nested/.git" ]
+
+  run_launcher_in "$_primary"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/sub/.git") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/sub/nested/.git") != null')" = true ]
+}
+
+@test "a submodule named like a git internal directory still gets its exact denies" {
+  local -r _primary="$PHYSICAL_TMPDIR/primary"
+  local -r _module="$PHYSICAL_TMPDIR/module"
+  git init --quiet "$_module"
+  git -C "$_module" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
+  git init --quiet "$_primary"
+  git -C "$_primary" -c protocol.file.allow=always submodule add --quiet "$_module" objects
+
+  run_launcher_in "$_primary"
+
+  [ "$status" -eq 0 ]
+  [ -d "$_primary/.git/modules/objects" ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/objects/config") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/objects/hooks") != null')" = true ]
+}
+
 @test "a git failure other than not being in a repository stops the launch" {
   local -r EXTRA_TOOLS_DIR="$BATS_TEST_TMPDIR/fakebin"
   mkdir "$EXTRA_TOOLS_DIR"

@@ -89,20 +89,37 @@ function git_common_dir() {
   [[ "$_error" == *"not a git repository"* ]] || fail "git could not inspect the repository: $_error"
 }
 
+# The .git files of the submodules that the index of work tree $1 lists, and, for each one that is
+# checked out, those of its own submodules, NUL-separated. A checked-out submodule has a .git file
+# holding the path of its git directory; rewriting it makes git read the hooks and config of a
+# directory the agent planted. An old-style .git directory is left writable: git itself writes there.
+# The status is nonzero when git cannot list an index, and the callers must stop the launch.
+function submodule_pointer_files() {
+  local _dir="$1"
+  local _raw _entry _path
+  local -a _entries
+  _raw="$(git -C "$_dir" ls-files --stage -z | tr '\0' '\001')" || return 1
+  mapfile -d $'\001' -t _entries <<<"$_raw"
+  for _entry in "${_entries[@]}"; do
+    [[ "$_entry" == 160000* ]] || continue
+    _path="$_dir/${_entry#*$'\t'}"
+    [[ -d "$_path/.git" ]] || printf '%s\0' "$_path/.git"
+    if [[ -e "$_path/.git" ]]; then
+      submodule_pointer_files "$_path" || return 1
+    fi
+  done
+}
+
 # The .git files that hold the path of a git directory, NUL-separated: the top level's when it is a
-# linked worktree or submodule checkout, and those of the submodules the index lists under the launch
-# directory. Rewriting one makes git read the hooks and config of a directory the agent planted.
+# linked worktree or submodule checkout, and those of every submodule under the launch directory.
 function git_pointer_files() {
-  local _top _entry _launch_dir
+  local _top _launch_dir
   _launch_dir="$(pwd -P)"
   _top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
   if [[ -n "$_top" && -f "$_top/.git" ]]; then
     printf '%s\0' "$_top/.git"
   fi
-  while IFS= read -r -d '' _entry; do
-    [[ "$_entry" == 160000* ]] || continue
-    printf '%s\0' "$_launch_dir/${_entry#*$'\t'}/.git"
-  done < <(git ls-files --stage -z 2>/dev/null || true)
+  submodule_pointer_files "$_launch_dir" || true
 }
 
 # A JSON array of the paths read from stdin, NUL-separated.
@@ -127,9 +144,10 @@ function git_metadata_dirs() {
   done < <(list_head_files "$1")
 }
 
+# Nothing is pruned: a submodule may be named objects, refs, logs, or lfs, as a directory of any
+# name may be found under modules/, and the HEAD files of such a directory must still be listed.
 function list_head_files() {
-  find "$1" \( -name objects -o -name refs -o -name logs -o -name lfs \) -prune \
-    -o -type f -name HEAD -print0
+  find "$1" -type f -name HEAD -print0
 }
 
 # The enumerations below run in process substitutions, where a failure cannot stop the launch, and an
@@ -142,8 +160,7 @@ function require_git_inspectable() {
   [[ -n "$_git_dir" ]] || return 0
   _error="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" ||
     fail "git could not find the work tree: $_error"
-  _error="$(git ls-files --stage -z 2>&1 >/dev/null)" ||
-    fail "git could not list the submodules: $_error"
+  submodule_pointer_files "$(pwd -P)" >/dev/null || fail "git could not list the submodules of the repository"
   list_head_files "$_git_dir" >/dev/null || fail "the git directory could not be searched: $_git_dir"
 }
 
