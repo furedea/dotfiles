@@ -29,9 +29,6 @@ readonly REQUIRED_DENY_WRITE='[
   "~/**/.git/hooks",
   "~/**/.git/worktrees/*/config.worktree"
 ]'
-# Write roots that would cover the home directory or everything.
-readonly FORBIDDEN_ALLOW_WRITE='["/","/Users","~","~/"]'
-
 # Directories no agent may be launched from, besides every path in the two lists above.
 readonly PROTECTED_LAUNCH_DIRS='["~/.config/git","~/Library/LaunchAgents"]'
 
@@ -217,21 +214,45 @@ function compose_settings() {
 }
 
 function settings_are_sound() {
+  local _physical_home _launch_dir
+  _physical_home="$(cd "$HOME" && pwd -P)"
+  _launch_dir="$(pwd -P)"
   jq -e \
     --argjson required_deny_read "$REQUIRED_DENY_READ" \
     --argjson required_deny_write "$REQUIRED_DENY_WRITE" \
-    --argjson forbidden_allow_write "$FORBIDDEN_ALLOW_WRITE" \
-    --arg home "$HOME" '
+    --arg home "$HOME" \
+    --arg physical_home "$_physical_home" \
+    --arg launch_dir "$_launch_dir" '
     def paths: map(if type == "object" then .path else . end);
+    # The directory a write root names: the part before a glob character, up to its last slash.
+    def root_of:
+      if test("[*?\\[]") then
+        (capture("^(?<before>[^*?\\[]*)").before
+          | if endswith("/") then . else sub("/[^/]*$"; "") end)
+      else . end
+      | if . == "" then "/" else . end;
+    # The absolute path with ~, relative parts, //, ., and .. resolved, as srt reads it.
+    def normalized:
+      (if . == "~" then $home
+       elif startswith("~/") then $home + "/" + .[2:]
+       elif startswith("/") then .
+       else $launch_dir + "/" + . end)
+      | split("/")
+      | reduce .[] as $part ([];
+          if $part == "" or $part == "." then .
+          elif $part == ".." then .[:-1]
+          else . + [$part] end)
+      | "/" + join("/");
+    def covers($dir): . as $root | ($dir + "/") | startswith(if $root == "/" then "/" else $root + "/" end);
     all([.filesystem.denyRead, .filesystem.allowWrite, .filesystem.denyWrite,
          .network.allowedDomains, .network.deniedDomains][]; type == "array")
     and ((.filesystem.disabled // false) == false)
     and ((.network.allowedDomains | length) > 0)
     and (($required_deny_read - (.filesystem.denyRead | paths)) | length == 0)
     and (($required_deny_write - (.filesystem.denyWrite | paths)) | length == 0)
-    and ((.filesystem.allowWrite | paths | map(. == $home) | any) | not)
-    and (([.filesystem.allowWrite | paths | .[] | select(. as $p | $forbidden_allow_write | index($p))]
-          | length) == 0)
+    # No write root may be, or lie above, the home directory (spelled either way).
+    and ((.filesystem.allowWrite | paths | map(root_of | normalized)
+          | map(covers($home) or covers($physical_home)) | any) | not)
   ' >/dev/null
 }
 

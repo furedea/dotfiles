@@ -284,7 +284,7 @@ function assert_not_started() {
 @test "a write root covering the home directory stops the launch" {
   # srt expands the literal tilde itself.
   # shellcheck disable=SC2088
-  for root in "~" "~/" / "$HOME"; do
+  for root in "~" "~/" "~/." / "$HOME" "$HOME/" "$HOME/." "$HOME/sub/.." "$HOME/*" "$(dirname "$HOME")" "$(dirname "$HOME")/" "$(dirname "$HOME")/*" "$HOME/../home" "$(dirname "$HOME")/ho*"; do
     jq --arg root "$root" '.filesystem.allowWrite += [$root]' "$POLICY" >|"$POLICY.new"
     mv "$POLICY.new" "$POLICY"
 
@@ -293,6 +293,15 @@ function assert_not_started() {
     assert_not_started
     write_policy "$POLICY"
   done
+}
+
+@test "write roots beside or below the home directory are accepted" {
+  jq --arg root "$HOME/other/" '.filesystem.allowWrite += [$root, "~/.cache/*", "/tmp/claude"]' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_launcher_in "$WORK"
+
+  [ "$status" -eq 0 ]
 }
 
 @test "launching from the home directory or from a directory above it stops the launch" {
