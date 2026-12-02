@@ -42,7 +42,7 @@ EOS
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$1" == --settings && "$3" == -- ]]
-cp "$2" "$FAKE_LOG_DIR/settings.json"
+cat "$2" >|"$FAKE_LOG_DIR/settings.json"
 printf '%s\n' "$2" >|"$FAKE_LOG_DIR/settings_path"
 printf '%s\n' "$PATH" >|"$FAKE_LOG_DIR/agent_path"
 shift 3

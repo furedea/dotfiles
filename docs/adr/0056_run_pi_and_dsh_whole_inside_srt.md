@@ -52,7 +52,11 @@ has little internal documentation, so wrapping it whole is the only method used 
     a planted copy into its place. At launch the script therefore also denies, by exact path,
     those files in every worktree and submodule git directory that exists, and the paths that a
     single-`*` write deny (the dsh profile manifests) matches. A repository cloned, or a worktree added, under the launch directory
-    outside the index keeps a writable `.git` file; that is accepted as residual risk.
+    outside the index keeps a writable `.git` file, and the exact denies above are computed only for
+    the repository the launch directory sits in; repositories below a launch directory that is
+    no repository keep the pattern denies (srt's own `.git/hooks` and `.git/config`, plus the
+    submodule and worktree files under `<launch dir>/**/.git`) but not the exact ones. Both are
+    accepted as residual risk.
 - Before srt starts, the script checks the composed settings and refuses to launch, with a
     non-zero exit, when the policy is not valid JSON, a list is missing, filesystem enforcement is
     disabled, the credential read-denies or the Git and hook-state write-denies are absent, a write
@@ -62,6 +66,9 @@ has little internal documentation, so wrapping it whole is the only method used 
     directory becomes a write root: `~/.ssh` would take `authorized_keys`, and `~/.config` the
     `gh` login. srt 0.0.83 already refuses a malformed settings file instead of running with its
     defaults; the script's check also rejects a well-formed policy that dropped a protection.
+- The launcher execs srt after opening the settings through a descriptor and removing the file, so
+    it adds no process between the caller and the agent: signals reach srt directly and nothing is
+    left in the temp directory.
 - Model credentials such as `~/.pi/agent/auth.json` stay readable: the agent itself reads them.
 
 ### Consequences

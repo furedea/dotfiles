@@ -65,10 +65,38 @@ function assert_not_started() {
   [ "$status" -eq 7 ]
 }
 
-@test "the generated settings file is removed when the agent exits" {
+@test "srt reads the settings through a descriptor and no settings file is left behind" {
+  mkdir "$BATS_TEST_TMPDIR/tmp"
+  export TMPDIR="$BATS_TEST_TMPDIR/tmp"
+
   run_launcher_in "$WORK"
 
-  [ ! -e "$(cat "$FAKE_LOG_DIR/settings_path")" ]
+  [ "$status" -eq 0 ]
+  [[ "$(cat "$FAKE_LOG_DIR/settings_path")" == /dev/fd/* ]]
+  [ -z "$(ls "$BATS_TEST_TMPDIR/tmp")" ]
+}
+
+# The snippets expand in the shell that runs them, not in the test.
+# shellcheck disable=SC2016
+@test "the launcher is replaced by srt, so a signal to its PID reaches srt" {
+  printf '#!%s\nprintf "%%s\\n" "$$" >|"$FAKE_LOG_DIR/srt_pid"\n' "$BASH" >|"$SRT_STUB"
+  chmod 0700 "$SRT_STUB"
+  export FAKE_LOG_DIR
+  cd "$WORK" || return 1
+
+  run --separate-stderr env SANDBOX_AGENT_NAME=pi SANDBOX_AGENT_BIN="$AGENT_STUB" SANDBOX_POLICY="$POLICY" \
+    SANDBOX_SRT_BIN="$SRT_STUB" SANDBOX_TOOLS_PATH="${SANDBOX_TEST_TOOLS_PATH:-$PATH}" \
+    bash -c 'echo "$$" >|"$FAKE_LOG_DIR/launcher_pid"; exec bash "$0"' "$SCRIPT"
+
+  [ "$status" -eq 0 ]
+  [ "$(cat "$FAKE_LOG_DIR/srt_pid")" = "$(cat "$FAKE_LOG_DIR/launcher_pid")" ]
+}
+
+@test "repositories below a launch directory that is no repository keep their submodule denies" {
+  run_launcher_in "$WORK"
+
+  [ "$(settings '.filesystem.denyWrite | index("'"$WORK"'/**/.git/modules/**/hooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$WORK"'/**/.git/worktrees/*/commondir") != null')" = true ]
 }
 
 @test "the agent sees the PATH of the caller, not the launcher tools" {

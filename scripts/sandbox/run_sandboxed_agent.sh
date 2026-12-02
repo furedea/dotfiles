@@ -204,6 +204,18 @@ function compose_settings() {
   local _exact_denies="$3"
   jq --arg launch_dir "$_launch_dir" --arg git_dir "$_git_dir" --argjson exact_denies "$_exact_denies" '
     .filesystem.allowWrite += [$launch_dir]
+    # Repositories below the launch directory, wherever it is: srt adds only the hooks and config of
+    # a .git it finds there, not those of submodules and worktrees.
+    | .filesystem.denyWrite += [
+        $launch_dir + "/**/.git/worktrees/*/config.worktree",
+        $launch_dir + "/**/.git/worktrees/*/commondir",
+        $launch_dir + "/**/.git/worktrees/*/gitdir",
+        $launch_dir + "/**/.git/modules/**/hooks",
+        $launch_dir + "/**/.git/modules/**/config",
+        $launch_dir + "/**/.git/modules/**/config.worktree",
+        $launch_dir + "/**/.git/modules/**/commondir",
+        $launch_dir + "/**/.git/modules/**/gitdir"
+      ]
     | if $git_dir == "" then .
       else
         .filesystem.allowWrite += [$git_dir]
@@ -304,12 +316,14 @@ function main() {
   compose_settings "$_launch_dir" "$_git_dir" "$_exact_denies" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
   settings_are_sound <"$_settings" || fail "policy lacks a required protection or is malformed: $POLICY"
 
-  # srt runs the agent as a child, so the settings file is removed once it exits. The arguments need no
-  # quoting here: after "--", srt 0.0.83 single-quotes each one (dist/cli.js, quote(commandArgs)) before
-  # its own bash -c, so they reach the agent as given. tests/sandbox/enforcement.bats checks that.
-  local _status=0
-  PATH="$CALLER_PATH" "$SRT_BIN" --settings "$_settings" -- "$AGENT_BIN" "$@" || _status=$?
-  exit "$_status"
+  # srt reads the settings through a descriptor that is opened before the file is removed, so nothing is
+  # left behind and the launcher can exec srt: signals reach srt and the agent directly. The arguments
+  # need no quoting: after "--", srt 0.0.83 single-quotes each one (dist/cli.js, quote(commandArgs))
+  # before its own bash -c, so they reach the agent as given. tests/sandbox/enforcement.bats checks that.
+  local _settings_fd
+  exec {_settings_fd}<"$_settings"
+  rm -f "$_settings"
+  PATH="$CALLER_PATH" exec "$SRT_BIN" --settings "/dev/fd/$_settings_fd" -- "$AGENT_BIN" "$@"
 }
 
 main "$@"
