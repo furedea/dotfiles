@@ -143,6 +143,7 @@ function assert_not_started() {
 
   [ "$status" -eq 0 ]
   [ -d "$_primary/.git/modules/sub" ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/sub/.git") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/hooks") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/config") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/config.worktree") != null')" = true ]

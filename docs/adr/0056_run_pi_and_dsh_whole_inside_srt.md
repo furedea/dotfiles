@@ -46,12 +46,14 @@ has little internal documentation, so wrapping it whole is the only method used 
     APIs are reachable.
 - At launch the script adds the launch directory and the Git common directory to the write roots.
     In a linked worktree the common directory is the primary checkout's `.git`, which holds the
-    commits; its `hooks`, `config`, `config.worktree`, and `worktrees/*/config.worktree` stay
+    commits. Its `hooks`, `config`, `config.worktree`, and `worktrees/*/config.worktree` stay
     write-denied, and so do the `hooks`, `config`, and `config.worktree` of the submodules under
-    `modules/` and `worktrees/*/modules/`. The files that redirect Git to another directory (`commondir` and `gitdir` of each
-    worktree, and the `.git` file of a linked worktree) are write-denied too, so a hostile
-    directory cannot stand in for the real one. Creating a worktree from inside the sandbox
-    therefore fails.
+    `modules/` and `worktrees/*/modules/`. The files that redirect Git to another directory are
+    write-denied too, so a hostile directory cannot stand in for the real one: `commondir` and
+    `gitdir` of each worktree, the `.git` file of a linked worktree, and the `.git` file of each
+    submodule the index lists under the launch directory. Creating a worktree from inside the
+    sandbox therefore fails. A repository cloned, or a worktree added, under the launch directory
+    outside the index keeps a writable `.git` file; that is accepted as residual risk.
 - Before srt starts, the script checks the composed settings and refuses to launch, with a
     non-zero exit, when the policy is not valid JSON, a list is missing, filesystem enforcement is
     disabled, the credential read-denies or the Git and hook-state write-denies are absent, a write

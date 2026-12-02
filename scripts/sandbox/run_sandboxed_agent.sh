@@ -92,20 +92,31 @@ function git_common_dir() {
   [[ "$_error" == *"not a git repository"* ]] || fail "git could not inspect the repository: $_error"
 }
 
-# The .git file of a linked worktree or submodule checkout, which holds the path of its git directory.
-# Empty when the top level of the work tree has a .git directory, or outside a repository.
-function git_pointer_file() {
-  local _top
+# The .git files that hold the path of a git directory, NUL-separated: the top level's when it is a
+# linked worktree or submodule checkout, and those of the submodules the index lists under the launch
+# directory. Rewriting one makes git read the hooks and config of a directory the agent planted.
+function git_pointer_files() {
+  local _top _entry
   _top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-  [[ -n "$_top" && -f "$_top/.git" ]] && printf '%s\n' "$_top/.git"
-  return 0
+  if [[ -n "$_top" && -f "$_top/.git" ]]; then
+    printf '%s\0' "$_top/.git"
+  fi
+  while IFS= read -r -d '' _entry; do
+    [[ "$_entry" == 160000* ]] || continue
+    printf '%s\0' "$PWD/${_entry#*$'\t'}/.git"
+  done < <(git ls-files --stage -z 2>/dev/null || true)
+}
+
+# A JSON array of the paths read from stdin, NUL-separated.
+function json_array_of_paths() {
+  jq -Rs 'split("\u0000") | map(select(. != ""))'
 }
 
 function compose_settings() {
   local _launch_dir="$1"
   local _git_dir="$2"
-  local _git_file="$3"
-  jq --arg launch_dir "$_launch_dir" --arg git_dir "$_git_dir" --arg git_file "$_git_file" '
+  local _git_files="$3"
+  jq --arg launch_dir "$_launch_dir" --arg git_dir "$_git_dir" --argjson git_files "$_git_files" '
     .filesystem.allowWrite += [$launch_dir]
     | if $git_dir == "" then .
       else
@@ -129,7 +140,7 @@ function compose_settings() {
             $git_dir + "/worktrees/*/modules/**/gitdir"
           ]
       end
-    | if $git_file == "" then . else .filesystem.denyWrite += [$git_file] end
+    | .filesystem.denyWrite += $git_files
   ' "$POLICY"
 }
 
@@ -165,14 +176,21 @@ function main() {
   local _git_dir
   _git_dir="$(git_common_dir)"
   require_plain_path "the Git directory" "$_git_dir"
+  local -a _git_file_list
+  mapfile -d '' -t _git_file_list < <(git_pointer_files)
   local _git_file
-  _git_file="$(git_pointer_file)"
-  require_plain_path "the .git file" "$_git_file"
+  for _git_file in "${_git_file_list[@]}"; do
+    require_plain_path "a .git file" "$_git_file"
+  done
+  local _git_files="[]"
+  if ((${#_git_file_list[@]} > 0)); then
+    _git_files="$(printf '%s\0' "${_git_file_list[@]}" | json_array_of_paths)"
+  fi
 
   local _settings
   _settings="$(mktemp "${TMPDIR:-/tmp}/sandbox-settings.XXXXXX")"
   trap 'rm -f "$_settings"' EXIT
-  compose_settings "$_launch_dir" "$_git_dir" "$_git_file" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
+  compose_settings "$_launch_dir" "$_git_dir" "$_git_files" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
   settings_are_sound <"$_settings" || fail "policy lacks a required protection or is malformed: $POLICY"
 
   # srt runs the agent as a child, so the settings file is removed once it exits.
