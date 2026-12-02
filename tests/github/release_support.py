@@ -52,23 +52,6 @@ elif args[0] == "api" and args[1].endswith("/contents/.github/workflows"):
 elif args[0] == "api" and "/contents/.github/workflows/" in args[1]:
     name = args[1].split("/")[2]
     print((root / "workflows" / name / unquote(args[1].rsplit("/", 1)[1])).read_text(), end="")
-elif args[:3] == ["api", "user/installations", "--paginate"]:
-    if os.environ.get("GH_INSTALLATIONS_FAILURE") == "1":
-        print("HTTP 403", file=sys.stderr)
-        sys.exit(1)
-    path = root / "installations.jsonl"
-    print(path.read_text() if path.exists() else "", end="")
-elif args[0] == "api" and args[1].startswith("user/installations/") and args[1].endswith("/repositories"):
-    print((root / "installed_repositories").read_text(), end="")
-elif args[0] == "api" and args[1].startswith("user/installations/") and "-X" in args:
-    if os.environ.get("GH_INSTALL_FAILURE") == "1":
-        print("HTTP 403", file=sys.stderr)
-        sys.exit(1)
-elif args[0] == "api" and "--jq" in args and args[args.index("--jq") + 1] == ".id":
-    if os.environ.get("GH_INSTALL_ID_FAILURE") == "1":
-        print("HTTP 404", file=sys.stderr)
-        sys.exit(1)
-    print(4242)
 elif args[:2] == ["variable", "set"]:
     pass
 elif args[:2] == ["secret", "set"]:
@@ -99,6 +82,11 @@ elif args[:3] == ["item", "get", "Release app private key"]:
     if not item.exists():
         sys.exit(1)
     print(item.read_text())
+elif args[:3] == ["document", "get", "Release app private key"]:
+    document = root / "release_document"
+    if not document.exists():
+        sys.exit(1)
+    print(document.read_text(), end="")
 else:
     sys.exit("unexpected op arguments: " + repr(args))
 """
@@ -119,19 +107,11 @@ def with_stored_key(root: Path, executable: StubWriter, fields: list[dict] | Non
     (root / "release_item.json").write_text(json.dumps({"title": RELEASE_ITEM, "fields": fields}))
 
 
-def with_installations(root: Path, *installations: dict, repositories: tuple[str, ...] = ()) -> None:
-    (root / "installations.jsonl").write_text("".join(json.dumps(entry) + "\n" for entry in installations))
-    (root / "installed_repositories").write_text("".join(name + "\n" for name in repositories))
-
-
-def release_installation(selection: str = "selected", identifier: int = 9, account: str = "furedea") -> dict:
-    return {
-        "id": identifier,
-        "client_id": RELEASE_CLIENT_ID,
-        "app_slug": "furedea-release",
-        "account": {"login": account},
-        "repository_selection": selection,
-    }
+def with_stored_document(root: Path, executable: StubWriter, content: str = KEY) -> None:
+    """Store the key as a 1Password Document: the item has the DOCUMENT category and no field values."""
+    executable("op", OP_STUB)
+    (root / "release_item.json").write_text(json.dumps({"title": RELEASE_ITEM, "category": "DOCUMENT", "fields": []}))
+    (root / "release_document").write_text(content)
 
 
 def calls(root: Path, tool: str | None = None) -> list[dict]:
@@ -144,13 +124,12 @@ def gh_calls(root: Path, *prefix: str) -> list[dict]:
     return [row for row in calls(root, "gh") if row["args"][: len(prefix)] == list(prefix)]
 
 
-def installation_puts(root: Path) -> list[list[str]]:
-    rows = gh_calls(root, "api")
-    return [row["args"] for row in rows if row["args"][1].startswith("user/installations") and "PUT" in row["args"]]
-
-
 def release_item_reads(root: Path) -> list[list[str]]:
     return [row["args"] for row in calls(root, "op") if row["args"][:3] == ["item", "get", RELEASE_ITEM]]
+
+
+def release_document_reads(root: Path) -> list[list[str]]:
+    return [row["args"] for row in calls(root, "op") if row["args"][:3] == ["document", "get", RELEASE_ITEM]]
 
 
 def configure(
