@@ -37,11 +37,11 @@
         "nixpkgs-unstable": "nixpkgs-unstable"
       },
       "locked": {
-        "lastModified": 1796091441,
-        "narHash": "sha256-BJXL82fDfBbKv6DnAtG3Pz/rDWh5NSacOTPN8A9qpwQ=",
+        "lastModified": 1796189654,
+        "narHash": "sha256-KSUbWC5vkAgRshVVFv5MxhIQyHImkCGNeB+hyvRbtxg=",
         "owner": "furedea",
         "repo": "agent-harness",
-        "rev": "249aeacacade0a9a526149fa95ad22cd6fe6ff40",
+        "rev": "58b900f096c585369c48ccf0ad9f1751d01c706f",
         "type": "github"
       },
       "original": {
