@@ -57,6 +57,12 @@ has little internal documentation, so wrapping it whole is the only method used 
     no repository keep the pattern denies (srt's own `.git/hooks` and `.git/config`, plus the
     submodule and worktree files under `<launch dir>/**/.git`) but not the exact ones. Both are
     accepted as residual risk.
+- Files the repository's own Git configuration makes git run sit inside the write root, so the
+    script also denies, by exact path, the `core.hooksPath` directory, the `core.fsmonitor`
+    command, and any other configured value whose first word is a path inside the launch
+    directory (a pager, a filter, an included config). A script or hook that the project itself
+    tracks and the owner runs, such as a Makefile or a package script, stays writable: that is
+    ordinary work in the repository, and the owner sees it in the diff.
 - Before srt starts, the script checks the composed settings and refuses to launch, with a
     non-zero exit, when the policy is not valid JSON, a list is missing, filesystem enforcement is
     disabled, the credential read-denies or the Git and hook-state write-denies are absent, a write

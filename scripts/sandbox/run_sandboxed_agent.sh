@@ -160,6 +160,7 @@ function require_git_inspectable() {
   [[ -n "$_git_dir" ]] || return 0
   _error="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" ||
     fail "git could not find the work tree: $_error"
+  git config --list -z >/dev/null || fail "git could not read its configuration"
   submodule_pointer_files "$(pwd -P)" >/dev/null || fail "git could not list the submodules of the repository"
   list_head_files "$_git_dir" >/dev/null || fail "the git directory could not be searched: $_git_dir"
 }
@@ -184,6 +185,35 @@ function existing_single_star_matches() {
   shopt -u nullglob
 }
 
+# The files and directories inside the launch directory that the Git configuration makes git run or
+# read: the core.hooksPath directory, the core.fsmonitor command, and any other value whose first
+# word is a path (a pager, a filter, an included config). They are inside the write root, so an agent
+# could rewrite them and have the next unsandboxed git command run its code. NUL-separated.
+# Git expands a leading ~/ in a path value itself, so the literal tilde is meant.
+# shellcheck disable=SC2088
+function configured_command_paths() {
+  local _top _launch_dir _home _entry _key _value _word _path
+  _top="$(git rev-parse --show-toplevel)"
+  _launch_dir="$(pwd -P)"
+  _home="$(cd "$HOME" && pwd -P)"
+  while IFS= read -r -d '' _entry; do
+    _key="${_entry%%$'\n'*}"
+    _value="${_entry#*$'\n'}"
+    _word="${_value%% *}"
+    case "${_key,,}" in
+      core.hookspath | core.fsmonitor) ;;
+      *) [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == "~/"* ]] || continue ;;
+    esac
+    [[ "$_word" != "~/"* ]] || _word="$_home/${_word#"~/"}"
+    [[ "$_word" == /* ]] || _word="$_top/$_word"
+    # Only what exists and resolves inside the launch directory: the rest is not writable anyway.
+    [[ -e "$_word" ]] || continue
+    _path="$(cd "$(dirname "$_word")" && printf '%s/%s' "$(pwd -P)" "$(basename "$_word")")" || continue
+    [[ "$_path" == "$_launch_dir"/* ]] || continue
+    printf '%s\0' "$_path"
+  done < <(git config --list -z)
+}
+
 # Everything that is denied by its exact path because it exists at launch, NUL-separated.
 function existing_protected_paths() {
   local _git_dir="$1"
@@ -191,6 +221,7 @@ function existing_protected_paths() {
   git_pointer_files
   existing_single_star_matches
   [[ -n "$_git_dir" ]] || return 0
+  configured_command_paths
   while IFS= read -r -d '' _meta_dir; do
     for _name in hooks config config.worktree commondir gitdir; do
       printf '%s\0' "$_meta_dir/$_name"

@@ -272,6 +272,40 @@ function assert_not_started() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/objects/hooks") != null')" = true ]
 }
 
+@test "a hooks directory and an fsmonitor command that the repository configures are denied by path" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  mkdir "$_repo/.githooks"
+  : >|"$_repo/.githooks/pre-commit"
+  : >|"$_repo/.fsmonitor"
+  : >|"$_repo/pager.sh"
+  git -C "$_repo" config core.hooksPath .githooks
+  git -C "$_repo" config core.fsmonitor ./.fsmonitor
+  git -C "$_repo" config core.pager "./pager.sh --flag"
+  git -C "$_repo" config core.editor vi
+  git -C "$_repo" config core.excludesFile /nonexistent/ignore
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/.githooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/.fsmonitor") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/pager.sh") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | map(select(contains("vi") or contains("nonexistent"))) | length')" = 0 ]
+}
+
+@test "a configured path outside the launch directory is not denied" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  mkdir "$PHYSICAL_TMPDIR/shared-hooks"
+  git -C "$_repo" config core.hooksPath "$PHYSICAL_TMPDIR/shared-hooks"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | map(select(contains("shared-hooks"))) | length')" = 0 ]
+}
+
 @test "a git failure other than not being in a repository stops the launch" {
   local -r EXTRA_TOOLS_DIR="$BATS_TEST_TMPDIR/fakebin"
   mkdir "$EXTRA_TOOLS_DIR"
