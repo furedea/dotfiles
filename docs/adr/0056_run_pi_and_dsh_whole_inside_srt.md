@@ -16,16 +16,22 @@ OS boundary sit for agents that have no sandbox of their own?
 
 ## Considered Options
 
-- Wrap only the agent's shell tool, and guard file tools with hooks (the removed design).
-- Wrap the whole agent process, with every tool, hook, and child, in srt.
-- Wrap the whole agent process in a hand-written `sandbox-exec` profile.
+- Wrap only the agent's shell tool in srt, and guard file tools with hooks (the design that
+    agent-harness#221 built and #263 removed). It leaves the agent's own process, extensions, and
+    hooks outside any OS boundary, and every file tool needs its own path check.
+- Wrap the whole agent process, with every tool, hook, and child, in srt. One boundary and one
+    policy format shared with Claude's sandbox section; the cost is that the agent's own state
+    directory has to be writable, so what agent-harness deploys there needs explicit denies.
+- Wrap the whole agent process in a hand-written `sandbox-exec` profile. The same boundary
+    without srt's network proxy, mandatory denies, and glob handling, all of which would be
+    rewritten and maintained here; the policy would also stop sharing srt's settings format.
 
 ## Decision Outcome
 
 Chosen option: "Wrap the whole agent process in srt", because one boundary then covers tools,
-hooks, and children alike, and srt already generates the Seatbelt rules, the network proxy, and
-the mandatory `.git/hooks` and `.git/config` denies. dsh has little internal documentation, so
-wrapping it whole is the only method used for it.
+hooks, and children alike, which the shell-tool-only design cannot, and srt already generates the
+Seatbelt rules, the network proxy, and the mandatory `.git/hooks` and `.git/config` denies. dsh
+has little internal documentation, so wrapping it whole is the only method used for it.
 
 - `pi` and `dsh` on PATH are launchers (`nix/sandboxed_agent.nix`,
     `scripts/sandbox/run_sandboxed_agent.sh`) that run the real binary under the pinned nixpkgs
