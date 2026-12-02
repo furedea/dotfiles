@@ -10,14 +10,13 @@ import re
 import subprocess
 import sys
 
-# repo.py loads review_token before this module; -I keeps the script directory off sys.path.
-import review_token
+review_token = sys.modules["review_token"]  # repo.py loads it first; -I keeps the script directory off sys.path
 
 APP_SLUG = "furedea-release"
 CLIENT_ID = "Iv23li3IPOcxMB0DwJqh"
 CLIENT_ID_VARIABLE = "RELEASE_APP_CLIENT_ID"
-PRIVATE_KEY_SECRET = "RELEASE_APP_PRIVATE_KEY"
-PRIVATE_KEY_ITEM_TITLE = "Release app private key"
+KEY_ACTIONS_ENTRY = "RELEASE_APP_PRIVATE_KEY"
+KEY_ITEM_TITLE = "Release app private key"
 WORKFLOWS_DIRECTORY = ".github/workflows"
 PEM_PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
 INSTALL_URL = f"https://github.com/apps/{APP_SLUG}/installations/new"
@@ -40,7 +39,7 @@ def releases_with_app(repository: str) -> bool:
             return False
         raise subprocess.CalledProcessError(listing.returncode, listing.args, stderr=listing.stderr)
     return any(
-        PRIVATE_KEY_SECRET in review_token.output("gh", "api", *raw_content(repository, name))
+        KEY_ACTIONS_ENTRY in review_token.output("gh", "api", *raw_content(repository, name))
         for name in listing.stdout.split()
     )
 
@@ -51,13 +50,11 @@ def raw_content(repository: str, workflow: str) -> list[str]:
     return [endpoint, "-H", "Accept: application/vnd.github.raw+json"]
 
 
-def stored_private_key() -> str | None:
+def stored_key() -> str | None:
     """Read the PEM key from the release App's 1Password item without naming its field, or return None."""
     if not review_token.uses_one_password():
         return None
-    item = review_token.read_secret_output(
-        ["op", "item", "get", PRIVATE_KEY_ITEM_TITLE, "--format", "json", "--reveal"]
-    )
+    item = review_token.read_secret_output(["op", "item", "get", KEY_ITEM_TITLE, "--format", "json", "--reveal"])
     if item is None:
         return None
     try:
@@ -77,10 +74,10 @@ def set_client_id(repository: str) -> None:
     subprocess.run(command, stdout=subprocess.DEVNULL, check=True)
 
 
-def set_private_key(repository: str, key: str) -> None:
+def set_key(repository: str, key: str) -> None:
     """Register the private key as the repository's Actions secret, passing it on stdin only."""
     subprocess.run(
-        ["gh", "secret", "set", PRIVATE_KEY_SECRET, "--repo", repository],
+        ["gh", "secret", "set", KEY_ACTIONS_ENTRY, "--repo", repository],
         input=key,
         stdout=subprocess.DEVNULL,
         text=True,
@@ -137,20 +134,20 @@ def ensure_installed(repository: str) -> None:
 def configure_release_app(repository: str) -> None:
     """Set up the release App on a repository that releases through it, or say why not."""
     if not releases_with_app(repository):
-        print(f"Skipped release App setup on {repository}: no workflow references {PRIVATE_KEY_SECRET}")
+        print(f"Skipped release App setup on {repository}: no workflow references {KEY_ACTIONS_ENTRY}")
         return
-    key = stored_private_key()
+    key = stored_key()
     set_client_id(repository)
     print(f"Registered {CLIENT_ID_VARIABLE} on {repository}")
     if key is None:
         print(
-            f"warning: no release App private key in the 1Password item {PRIVATE_KEY_ITEM_TITLE!r}; "
-            f"store it and run `repo release-app register` to register {PRIVATE_KEY_SECRET}",
+            f"warning: no release App private key in the 1Password item {KEY_ITEM_TITLE!r}; "
+            f"store it and run `repo release-app register` to register {KEY_ACTIONS_ENTRY}",
             file=sys.stderr,
         )
     else:
-        set_private_key(repository, key)
-        print(f"Registered {PRIVATE_KEY_SECRET} on {repository}")
+        set_key(repository, key)
+        print(f"Registered {KEY_ACTIONS_ENTRY} on {repository}")
     ensure_installed(repository)
 
 
@@ -159,19 +156,19 @@ def register_on(repository: str, key: str) -> str:
     try:
         if not releases_with_app(repository):
             return "skipped"
-        set_private_key(repository, key)
+        set_key(repository, key)
     except subprocess.CalledProcessError:
-        print(f"Failed to register {PRIVATE_KEY_SECRET} on {repository}", file=sys.stderr)
+        print(f"Failed to register {KEY_ACTIONS_ENTRY} on {repository}", file=sys.stderr)
         return "failed"
     return "registered"
 
 
 def register_everywhere() -> int:
     """Register the stored private key on every owned repository that releases through the App."""
-    key = stored_private_key()
+    key = stored_key()
     if key is None:
         raise ValueError(
-            f"repo release-app: no private key in the 1Password item {PRIVATE_KEY_ITEM_TITLE!r}; "
+            f"repo release-app: no private key in the 1Password item {KEY_ITEM_TITLE!r}; "
             "1Password must be installed and signed in"
         )
     counts = {"registered": 0, "skipped": 0, "failed": 0}

@@ -95,11 +95,11 @@ def usage(command: str = "") -> int:
     if command == "release-app":
         print("register reads the release App's private key from the 1Password item", file=sys.stderr)
         print(
-            f"{release_app.PRIVATE_KEY_ITEM_TITLE!r} (after you rotated it) and registers it as the Actions secret",
+            f"{release_app.KEY_ITEM_TITLE!r} (after you rotated it) and registers it as the Actions secret",
             file=sys.stderr,
         )
         print(
-            f"{release_app.PRIVATE_KEY_SECRET} on every owned repository whose workflows reference that secret.",
+            f"{release_app.KEY_ACTIONS_ENTRY} on every owned repository whose workflows reference that secret.",
             file=sys.stderr,
         )
     if command == "configure":
@@ -108,7 +108,7 @@ def usage(command: str = "") -> int:
             file=sys.stderr,
         )
         print(
-            f"whose workflows reference {release_app.PRIVATE_KEY_SECRET}; other repositories are skipped.",
+            f"whose workflows reference {release_app.KEY_ACTIONS_ENTRY}; other repositories are skipped.",
             file=sys.stderr,
         )
     return 1
