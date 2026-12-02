@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import sys
+from urllib.parse import quote
 
 review_token = sys.modules["review_token"]  # repo.py loads it first; -I keeps the script directory off sys.path
 
@@ -42,7 +43,7 @@ def releases_with_app(repository: str) -> bool:
         raise subprocess.CalledProcessError(listing.returncode, listing.args, stderr=listing.stderr)
     return any(
         references_key(review_token.output("gh", "api", *raw_content(repository, name)))
-        for name in listing.stdout.split()
+        for name in listing.stdout.splitlines()
     )
 
 
@@ -54,7 +55,7 @@ def references_key(workflow: str) -> bool:
 
 def raw_content(repository: str, workflow: str) -> list[str]:
     """Name the `gh api` arguments that read one workflow file as text."""
-    endpoint = f"repos/{repository}/contents/{WORKFLOWS_DIRECTORY}/{workflow}"
+    endpoint = f"repos/{repository}/contents/{WORKFLOWS_DIRECTORY}/{quote(workflow)}"
     return [endpoint, "-H", "Accept: application/vnd.github.raw+json"]
 
 
@@ -140,7 +141,11 @@ def covers(installation: dict, repository: str) -> bool:
 
 
 def ensure_installed(repository: str) -> None:
-    """Make sure the release App is installed on the repository; any failure only warns with the manual step."""
+    """Make sure the release App is installed on the repository; any failure only warns with the manual step.
+
+    GitHub documents the installation endpoints for user access tokens, so a token that they refuse degrades
+    this step to the manual step instead of failing the command.
+    """
     installation = None
     try:
         installation = release_app_installation(repository.split("/", 1)[0])
@@ -153,7 +158,7 @@ def ensure_installed(repository: str) -> None:
             print(f"{APP_SLUG} is installed on {repository}")
             return
         add_to_installation(installation["id"], repository)
-    except subprocess.CalledProcessError:
+    except subprocess.CalledProcessError, ValueError:
         settings = f"{SETTINGS_URL}/{installation['id']}" if installation else SETTINGS_URL
         print(
             f"warning: could not install {APP_SLUG} on {repository}; add {repository} at {settings}", file=sys.stderr

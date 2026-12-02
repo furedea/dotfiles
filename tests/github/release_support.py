@@ -23,6 +23,7 @@ PLAIN_WORKFLOW = "jobs:\n  ci:\n    runs-on: ubuntu-latest\n"
 FAKE_RUNTIME = """
 import json, os, sys
 from pathlib import Path
+from urllib.parse import unquote
 root = Path(os.environ["RELEASE_FIXTURE"])
 args = sys.argv[1:]
 tool_name = Path(sys.argv[0]).name
@@ -50,7 +51,7 @@ elif args[0] == "api" and args[1].endswith("/contents/.github/workflows"):
     print("\\n".join(sorted(path.name for path in directory.iterdir())))
 elif args[0] == "api" and "/contents/.github/workflows/" in args[1]:
     name = args[1].split("/")[2]
-    print((root / "workflows" / name / args[1].rsplit("/", 1)[1]).read_text(), end="")
+    print((root / "workflows" / name / unquote(args[1].rsplit("/", 1)[1])).read_text(), end="")
 elif args[:3] == ["api", "user/installations", "--paginate"]:
     if os.environ.get("GH_INSTALLATIONS_FAILURE") == "1":
         print("HTTP 403", file=sys.stderr)

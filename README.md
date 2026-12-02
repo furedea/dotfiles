@@ -320,7 +320,8 @@ repositories are skipped. It sets the Actions variable `RELEASE_APP_CLIENT_ID`,
 registers the private key from the 1Password item `Release app private key` as the
 Actions secret `RELEASE_APP_PRIVATE_KEY` (on stdin only), and adds the repository to
 the App's installation when that covers selected repositories. When the installation
-cannot be changed, it prints the manual step. After rotating the key in 1Password,
+cannot be checked or changed (GitHub documents these endpoints for user access
+tokens, so `gh`'s token may be refused), it prints the manual step and continues. After rotating the key in 1Password,
 register it again on every owned repository that releases with
 `repo release-app register`. The agents' token App and its key are never used here.
 

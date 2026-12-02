@@ -273,9 +273,9 @@ def configure(repository: str) -> None:
     print(f"Updated ruleset {identifier} on {repository}" if identifier else f"Created ruleset on {repository}")
     for reviewer in review_token.REVIEWERS.values():
         review_token.register_stored_review_token(repository, reviewer)
-    release_app.configure_release_app(repository)
     enable_immutable_releases(repository)
     enable_codeql_default_setup(repository)
+    release_app.configure_release_app(repository)
 
 
 def create(arguments: list[str]) -> int:

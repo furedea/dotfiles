@@ -91,6 +91,17 @@ def test_configure_recognizes_every_form_of_secret_expression(
     assert len(gh_calls(release, "secret", "set")) == 1
 
 
+def test_configure_reads_a_workflow_whose_file_name_has_a_space(
+    run_cli: CliRunner, release: Path, executable: StubWriter
+) -> None:
+    with_workflow(release, "alpha", RELEASING_WORKFLOW, "publish release.yml")
+    with_stored_key(release, executable)
+    with_installations(release, release_installation("all"))
+    result = configure(run_cli)
+    assert result.returncode == 0, result.stderr
+    assert len(gh_calls(release, "secret", "set")) == 1
+
+
 def test_configure_skips_a_repository_without_workflows_and_never_touches_1password(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -203,6 +214,7 @@ def test_a_failed_secret_registration_never_prints_the_key(
     with_stored_key(release, executable)
     result = configure(run_cli, env={"GH_SECRET_FAILURES": "alpha"})
     assert result.returncode != 0
+    assert "Enabled immutable releases on furedea/alpha" in result.stdout
     assert_key_never_exposed(release, result)
 
 

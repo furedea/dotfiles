@@ -134,3 +134,15 @@ def test_configure_prints_the_install_step_when_the_app_is_not_installed(
     result = configure(run_cli)
     assert result.returncode == 0, result.stderr
     assert "furedea-release is not installed" in result.stderr
+
+
+def test_configure_only_warns_when_the_installation_response_is_malformed(
+    run_cli: CliRunner, release: Path, executable: StubWriter
+) -> None:
+    with_workflow(release, "alpha", RELEASING_WORKFLOW)
+    with_stored_key(release, executable)
+    (release / "installations.jsonl").write_text("not json\n")
+    result = configure(run_cli)
+    assert result.returncode == 0, result.stderr
+    assert "could not install furedea-release on furedea/alpha" in result.stderr
+    assert "Enabled immutable releases on furedea/alpha" in result.stdout
