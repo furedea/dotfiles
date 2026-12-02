@@ -42,7 +42,7 @@ wrapping it whole is the only method used for it.
     In a linked worktree the common directory is the primary checkout's `.git`, which holds the
     commits; its `hooks`, `config`, `config.worktree`, and `worktrees/*/config.worktree` stay
     write-denied, and so do the `hooks`, `config`, and `config.worktree` of the submodules under
-    `modules/`. The files that redirect Git to another directory (`commondir` and `gitdir` of each
+    `modules/` and `worktrees/*/modules/`. The files that redirect Git to another directory (`commondir` and `gitdir` of each
     worktree, and the `.git` file of a linked worktree) are write-denied too, so a hostile
     directory cannot stand in for the real one. Creating a worktree from inside the sandbox
     therefore fails.

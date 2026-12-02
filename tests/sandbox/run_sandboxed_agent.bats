@@ -148,6 +148,27 @@ function assert_not_started() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/**/config.worktree") != null')" = true ]
 }
 
+@test "the submodules of a linked worktree keep their hooks and config unwritable" {
+  local -r _primary="$PHYSICAL_TMPDIR/primary"
+  local -r _linked="$PHYSICAL_TMPDIR/linked"
+  local -r _module="$PHYSICAL_TMPDIR/module"
+  git init --quiet "$_module"
+  git -C "$_module" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
+  git init --quiet "$_primary"
+  git -C "$_primary" -c protocol.file.allow=always submodule add --quiet "$_module" sub
+  git -C "$_primary" -c user.name=t -c user.email=t@example.com commit --quiet -m submodule
+  git -C "$_primary" worktree add --quiet "$_linked"
+  git -C "$_linked" -c protocol.file.allow=always submodule update --quiet --init
+
+  run_launcher_in "$_linked"
+
+  [ "$status" -eq 0 ]
+  [ -d "$_primary/.git/worktrees/linked/modules/sub/hooks" ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/modules/**/hooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/modules/**/config") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/modules/**/config.worktree") != null')" = true ]
+}
+
 @test "a git failure other than not being in a repository stops the launch" {
   local -r EXTRA_TOOLS_DIR="$BATS_TEST_TMPDIR/fakebin"
   mkdir "$EXTRA_TOOLS_DIR"

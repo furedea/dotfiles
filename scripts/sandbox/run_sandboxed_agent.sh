@@ -81,7 +81,8 @@ function require_unprotected_launch_dir() {
 
 # Empty outside a repository. In a linked worktree this is the primary checkout's .git, where
 # commits and branches are written, and it is not under the launch directory. Submodules keep
-# their own git directories under it, so their hooks and config are denied too.
+# their own git directories under it, and a linked worktree keeps its submodules' under
+# worktrees/<name>/modules, so their hooks and config are denied too.
 function git_common_dir() {
   local _error
   git rev-parse --path-format=absolute --git-common-dir 2>/dev/null && return
@@ -120,7 +121,12 @@ function compose_settings() {
             $git_dir + "/modules/**/config",
             $git_dir + "/modules/**/config.worktree",
             $git_dir + "/modules/**/commondir",
-            $git_dir + "/modules/**/gitdir"
+            $git_dir + "/modules/**/gitdir",
+            $git_dir + "/worktrees/*/modules/**/hooks",
+            $git_dir + "/worktrees/*/modules/**/config",
+            $git_dir + "/worktrees/*/modules/**/config.worktree",
+            $git_dir + "/worktrees/*/modules/**/commondir",
+            $git_dir + "/worktrees/*/modules/**/gitdir"
           ]
       end
     | if $git_file == "" then . else .filesystem.denyWrite += [$git_file] end
