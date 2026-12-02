@@ -15,9 +15,7 @@ exclusive lock on `server-owner.sqlite` and exits 78. Issue #489 tracks the work
 - Keep the desktop-owned server and reach it from other devices.
 - T3 Connect, the vendor relay.
 - `t3 up` / `t3 service install`, T3's own service installer.
-- Replace T3 Code with the Herdr desktop app (`herdr-app`). It was installed beside T3 Code for a while, with
-    its telemetry off, until the owner kept T3 Code as the main client and removed the app and its settings
-    merge; the Herdr terminal UI stays.
+- Replace T3 Code with the Herdr desktop app (`herdr-app`) as the client for agent sessions.
 
 ## Decision Outcome
 
@@ -31,6 +29,7 @@ on the charger. Pairing and `tailscale serve` stay outside this repository.
 
 The other options lose on one point each:
 
+- The Herdr desktop app was tried beside T3 Code with its telemetry off, then removed because the owner kept T3 Code as the main client; the Herdr terminal UI stays.
 - The desktop-owned server stops when the app quits and is reachable only while that window is open.
 - T3 Connect makes a vendor relay hold the signing authority for access to an agent runtime and
     needs a Clerk account.
