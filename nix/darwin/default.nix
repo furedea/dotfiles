@@ -14,6 +14,7 @@ let
   omlxFormula = "${omlxTap}/omlx";
 
   t3Telemetry = import ../t3_telemetry.nix;
+  tinycast = import ./tinycast_preferences.nix { inherit lib; };
   t3Policy = t3Telemetry.policyJson pkgs;
   # Telemetry endpoints of apps: PostHog cloud ingestion (embedded in Homerow),
   # the Nani favicon proxy f.kiok.jp, which receives the origin of viewed pages, and the
@@ -282,6 +283,8 @@ in
         "OfficeExperiencesDownloadingContentPreference" = false;
         "OptionalConnectedExperiencesPreference" = false;
       };
+      # Tinycast: launcher with per-app hotkeys
+      "com.abueammar.tinycast" = tinycast.preferences;
       # Homerow: keyboard-driven macOS navigation
       "com.superultra.Homerow" = {
         "launch-at-login" = true;
@@ -340,6 +343,11 @@ in
       -c "Add :AppleSymbolicHotKeys:64:enabled bool false" \
       "$userHome/Library/Preferences/com.apple.symbolichotkeys.plist" 2>/dev/null || true
 
+    # CustomUserPreferences never deletes keys, so drop the ones Tinycast no longer gets.
+    ${lib.concatMapStrings (key: ''
+      launchctl asuser "$(id -u -- "$user")" sudo --user="$user" -- \
+        defaults delete com.abueammar.tinycast ${lib.escapeShellArg key} 2>/dev/null || true
+    '') tinycast.retiredKeys}
     # Disable automatic macOS updates (system-level, written to /Library/Preferences/)
     defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates -bool false
     defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticDownload -bool false
