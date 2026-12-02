@@ -55,6 +55,7 @@ let
     ) mbpHome.home.packages
   );
   t3Telemetry = import ./t3_telemetry.nix;
+  t3PolicyFile = t3Telemetry.policyJson pkgs;
   t3Activation = host: host.system.activationScripts.postActivation.text;
   expectedAppTelemetryHosts = [
     "us.i.posthog.com"
@@ -767,18 +768,40 @@ in
       t3-telemetry-service-env = t3Service.EnvironmentVariables.${t3Telemetry.envName} == "false";
       t3-telemetry-service-otel-disabled =
         t3Service.EnvironmentVariables.T3CODE_OTEL_SDK_DISABLED == "true";
+      # DO_NOT_TRACK=1 takes precedence over T3CODE_TELEMETRY_ENABLED from T3 0.1.13 on.
+      t3-telemetry-service-do-not-track = (t3Service.EnvironmentVariables.DO_NOT_TRACK or null) == "1";
+      t3-telemetry-zshenv-do-not-track = lib.hasInfix "export DO_NOT_TRACK=1\n" (
+        builtins.readFile ../zsh/.zshenv
+      );
       t3-telemetry-zshenv-otel-disabled =
         lib.hasInfix "export T3CODE_OTEL_SDK_DISABLED=true\n" (builtins.readFile ../zsh/.zshenv)
         && !(lib.hasInfix "export OTEL_SDK_DISABLED" (builtins.readFile ../zsh/.zshenv));
       t3-telemetry-zshenv-env = lib.hasInfix "export T3CODE_TELEMETRY_ENABLED=false\n" (
         builtins.readFile ../zsh/.zshenv
       );
+      # T3 Connect is unused (ADR-0045) and Nix owns updates; `clients` stays open for the phone.
       t3-telemetry-policy-content =
         t3Telemetry.policy == {
           schemaVersion = 1;
           organization = "dotfiles";
-          limits.telemetry = false;
+          limits = {
+            telemetry = false;
+            connect = false;
+            updates.mode = "off";
+          };
+          settings."agentFeedback.mode" = {
+            value = "off";
+            locked = true;
+          };
         };
+      # The file that activation installs is the one t3-policy-accepted validates.
+      t3-telemetry-policy-checked-file-installed =
+        builtins.all
+          (host: lib.hasInfix (builtins.unsafeDiscardStringContext "${t3PolicyFile}") (t3Activation host))
+          [
+            mbp
+            mba
+          ];
       t3-telemetry-policy-installed-root-owned =
         builtins.all
           (
@@ -819,7 +842,7 @@ in
             agent.ProgramArguments == [
               "/bin/sh"
               "-c"
-              "/bin/launchctl setenv T3CODE_TELEMETRY_ENABLED false && /bin/launchctl setenv T3CODE_OTEL_SDK_DISABLED true"
+              "/bin/launchctl setenv T3CODE_TELEMETRY_ENABLED false && /bin/launchctl setenv T3CODE_OTEL_SDK_DISABLED true && /bin/launchctl setenv DO_NOT_TRACK 1"
             ]
             && agent.RunAtLoad
             && agent.KeepAlive == null
@@ -1098,6 +1121,9 @@ in
           test -n "$(wrapperPath "$upstreamLauncher")"
           test "$(wrapperPath "$launcher")" = "$(wrapperPath "$upstreamLauncher")"
           wrapperPath "$launcher" | tr ':' '\n' | grep -qxF "$signedCodex"
+          # llm-agents' launchers default telemetry off; the copied Electron needs the same defaults.
+          strings "$launcher" | grep -qF -- "--set-default 'T3CODE_TELEMETRY_ENABLED' 'false'"
+          strings "$launcher" | grep -qF -- "--set-default 'DO_NOT_TRACK' '1'"
 
           # Electron looks its helpers up as "Electron Helper*.app".
           test -x "$app/Contents/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper"
@@ -1105,6 +1131,20 @@ in
           test "$(info "$app" CFBundleVersion)" = "$(info "''${upstreamElectron%/bin/electron}/Applications/Electron.app" CFBundleVersion)"
 
           /usr/bin/codesign --verify --deep --strict "$app"
+          touch "$out"
+        '';
+
+    # T3 refuses to start on a policy it cannot decode (unknown key, wrong value), so the installed
+    # T3 validates the generated file before a switch can install it.
+    t3-policy-accepted =
+      pkgs.runCommand "t3-policy-accepted"
+        {
+          t3 = lib.getExe' t3Package "t3";
+          policy = t3PolicyFile;
+        }
+        ''
+          export HOME="$TMPDIR"
+          "$t3" policy check "$policy"
           touch "$out"
         '';
 

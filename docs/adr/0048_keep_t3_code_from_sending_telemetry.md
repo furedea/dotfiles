@@ -4,6 +4,10 @@ date: 2026-11-25
 related: [ADR-0045, ADR-0047]
 amended:
   - "2026-11-25: the hosts rewriter names its block with HOSTS_BLOCK_NAME (default t3-telemetry-block, unchanged), so other tools' telemetry hosts get their own app-telemetry-block"
+  - "2026-12-02: from T3 Code 0.1.13 (Issue #540), DO_NOT_TRACK=1 joins T3CODE_TELEMETRY_ENABLED=false in all three config places, because T3 now honors it, lets it win over the T3 variable, and the desktop app forwards it from the login shell"
+  - "2026-12-02: the T3 desktop launcher sets T3CODE_TELEMETRY_ENABLED=false and DO_NOT_TRACK=1 as defaults itself, since it execs a copied Electron and so misses the default that llm-agents' wrappers now set"
+  - "2026-12-02: the managed policy also sets limits.connect false (T3 Connect is unused, ADR-0045) and limits.updates.mode off (Nix owns updates), and locks the agentFeedback.mode setting to off; clients, previewTunnel and browserCookieImport stay unrestricted, so the phone keeps remote access over Tailscale"
+  - "2026-12-02: T3 refuses to start on a policy it cannot decode, so the t3-policy-accepted Nix check runs the installed T3's `t3 policy check` on the generated file before a switch can install it"
 ---
 
 # Keep T3 Code from sending telemetry

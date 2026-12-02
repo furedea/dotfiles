@@ -9,6 +9,11 @@ rec {
   otelEnvName = "T3CODE_OTEL_SDK_DISABLED";
   otelEnvValue = "true";
 
+  # The cross-tool opt-out; from T3 0.1.13 on it also stops product events and relay tracing and wins
+  # over the variable above.
+  doNotTrackEnvName = "DO_NOT_TRACK";
+  doNotTrackEnvValue = "1";
+
   # Product events go to ingest.t3.codes, relay traces to api.axiom.co; T3 Connect is unused (ADR-0045).
   blockedHosts = [
     "ingest.t3.codes"
@@ -21,8 +26,23 @@ rec {
   policy = {
     schemaVersion = 1;
     organization = "dotfiles";
-    limits.telemetry = false;
+    # T3 refuses to start on a key it does not know; t3-policy-accepted in nix/checks.nix runs the
+    # installed T3's `t3 policy check` on this document.
+    limits = {
+      telemetry = false;
+      # T3 Connect is unused (ADR-0045). `clients` stays unset: the phone pairs as `remote` over Tailscale.
+      connect = false;
+      # Nix owns T3 updates.
+      updates.mode = "off";
+    };
+    # Keyed by dot path into T3's server settings (`t3 policy settings`).
+    settings."agentFeedback.mode" = {
+      value = "off";
+      locked = true;
+    };
   };
+  # One derivation for activation and the check that runs `t3 policy check` on it.
+  policyJson = pkgs: pkgs.writeText "t3code-policy.json" (builtins.toJSON policy);
 
   serverLabel = "org.nix-community.home.t3-server";
 }
