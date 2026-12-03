@@ -21,8 +21,7 @@ Settings the user did not choose must stay free to change in the UI.
 Chosen option: "merge only the chosen keys at activation", because it is the only option that
 declares the chosen values while T3 keeps writing the rest: a store link is read-only, so every
 save from the UI fails, and a working-tree link would commit every UI change to this repository.
-It follows ADR-0002, which manages Herdr plugin state through activation for the same reason. The
-server settings and `localEnvironmentEnabled: false` go only to the host with the T3 server
+The server settings and `localEnvironmentEnabled: false` go only to the host with the T3 server
 (ADR-0045). Values T3 keeps in the desktop app's Local Storage, such as the theme, are not
 managed, since no file merge reaches them safely.
 
@@ -38,5 +37,4 @@ managed, since no file merge reaches them safely.
     a file that does not parse is left unchanged with a warning, and the check in `nix/checks.nix`
     pins the expected documents.
 
-Related: [ADR-0002](0002_manage_herdr_plugins_through_home_manager_activation.md),
-[ADR-0045](0045_run_one_t3_server_on_macbook_pro_under_launchd.md).
+Related: [ADR-0045](0045_run_one_t3_server_on_macbook_pro_under_launchd.md).

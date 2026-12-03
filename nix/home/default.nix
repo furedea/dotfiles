@@ -32,7 +32,6 @@ let
   antigravityCliPackage = llm-agents.packages.${system}.antigravity-cli;
   agentBrowserPackage = llm-agents.packages.${system}.agent-browser;
   dshPackage = llm-agents.packages.${system}.dsh;
-  herdrCorePackage = llm-agents.packages.${system}.herdr-core;
   # Replace llm-agents' ad-hoc signed Codex on T3's PATH with the signed release (ADR-0041).
   t3codeUpstream = llm-agents.packages.${system}.t3code;
   t3codePackage = t3codeUpstream.override {
@@ -134,11 +133,6 @@ let
     exec ${automationPython} -I -B "${dotfilesDir}/herdr/merge_pull_request.py" "$@"
   '';
   zshCacheBuilder = pkgs.writeText "build_cache.zsh" (builtins.readFile ../../zsh/build_cache.zsh);
-  herdrSkill = pkgs.runCommand "herdr-skill" { } ''
-    set -euxCo pipefail
-    mkdir -p "$out"
-    ${lib.getExe herdrPackage} --skill >| "$out/SKILL.md"
-  '';
   # The agent-config hooks and the sandbox exclusion accept only plain single calls, which the
   # upstream guides do not follow; these rules go right after the frontmatter so agents read them first.
   insertLocalRules =
@@ -197,50 +191,10 @@ let
       | ${insertLocalRules agentDesktopLocalRules} >| "$out/SKILL.md"
     grep -qx 'name: agent-desktop' "$out/SKILL.md"
   '';
-  generateHookBundle =
-    name: spec:
-    pkgs.runCommand name { } ''
-      set -euxCo pipefail
-      ${lib.getExe agentHarnessPackage} generate-hook-bundle \
-        --spec ${spec} \
-        --output "$out"
-    '';
-  herdrHookSpec = pkgs.writeText "herdr-hook-bundle-spec.json" (
-    builtins.toJSON {
-      version = 1;
-      installers =
-        map
-          (provider: {
-            executable = lib.getExe herdrPackage;
-            arguments = [
-              "integration"
-              "install"
-              provider
-            ];
-          })
-          [
-            "claude"
-            "codex"
-          ];
-      command_replacements = [
-        {
-          from = "bash ";
-          to = "env -u DEVELOPER_DIR -u SDKROOT bash ";
-        }
-      ];
-    }
-  );
-  herdrHookBundle = generateHookBundle "herdr-hook-bundle" herdrHookSpec;
   herdrZshCompletion = pkgs.runCommand "herdr-zsh-completion" { } ''
     set -euxCo pipefail
     mkdir -p "$out/share/zsh/site-functions"
     ${lib.getExe herdrPackage} completion zsh >| "$out/share/zsh/site-functions/_herdr"
-  '';
-  herdrCompatibleCodex = pkgs.writeShellScriptBin "codex" ''
-    if [ "''${HERDR_ENV:-}" = "1" ]; then
-      set -- -c tui.notifications=false "$@"
-    fi
-    exec -a codex ${codexPackage}/bin/codex "$@"
   '';
   # agy is closed source; only its acp subcommand (T3 Code's entry point) accepts --disable_telemetry.
   # The script also restores the user's permissions and hooks in the profile T3 Code passes to acp.
@@ -249,22 +203,6 @@ let
     JQ_BIN=${lib.getExe pkgs.jq}
     ${builtins.readFile ../../scripts/agy/run_agy.sh}
   '';
-  herdrReviewrPlugin = unstable.callPackage ../packages/herdr_reviewr_plugin.nix { };
-  # A source starting with "/" is a local plugin directory that plugin_sync.py links as is.
-  herdrPlugins = [
-    {
-      id = "persiyanov.reviewr";
-      source = "${herdrReviewrPlugin}/share/herdr-plugin";
-      rev = "${herdrReviewrPlugin}/share/herdr-plugin";
-    }
-  ];
-  herdrPluginArgs = lib.escapeShellArgs (
-    lib.concatMap (plugin: [
-      plugin.id
-      plugin.source
-      plugin.rev
-    ]) herdrPlugins
-  );
 in
 {
   imports = [
@@ -305,7 +243,6 @@ in
       ghq
       gitWtPackage
       herdrPackage
-      herdrCorePackage
       herdrZshCompletion
       just
       mosh
@@ -333,7 +270,7 @@ in
       telemetryFreeAntigravity
       claudePackage
       dshPackage
-      herdrCompatibleCodex
+      codexPackage
       unstable.pi-coding-agent
       unstable.sandbox-runtime
       t3codePackage
@@ -617,11 +554,7 @@ in
       skills = {
         agent-browser = agentBrowserSkill;
         agent-desktop = agentDesktopSkill;
-        herdr = herdrSkill;
         nix-dotfiles = ../../skills/nix-dotfiles;
-      };
-      hooks = {
-        herdr = herdrHookBundle;
       };
       # Sandboxed Neovim cannot write ~/.local/state/nvim, so log into the writable hook state directory.
       # gh reads the minted agent token from GH_CONFIG_DIR; the source cannot set it because these values do not expand ~.
@@ -873,15 +806,6 @@ in
           '  pbpaste >| "$HOME/.ssh/id_ed25519.pub"'
       fi
     '';
-    herdrPlugins = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      PATH="${lib.makeBinPath [ pkgs.git ]}:/usr/bin:/bin" \
-        HERDR_BIN="${herdrPackage}/bin/herdr" \
-        XDG_CONFIG_HOME="${config.xdg.configHome}" \
-        HERDR_PLUGIN_SYNC_STATE_FILE="${config.xdg.stateHome}/home-manager/herdr_plugins" \
-        ${automationPython} -I -B \
-        "${dotfilesDir}/herdr/plugin_sync.py" \
-        ${herdrPluginArgs}
-    '';
     # The config link targets the working tree, so a running server keeps its old config until reloaded.
     herdrConfigReload = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       run ${lib.getExe herdrPackage} --session main server reload-config >/dev/null 2>&1 \
@@ -986,7 +910,6 @@ in
     ".config/zed/settings.json".source = link "zed/settings.json";
     ".config/karabiner/karabiner.json".source = link "karabiner/karabiner.json";
     ".config/herdr/config.toml".source = link "herdr/config.toml";
-    ".config/herdr/plugins/config/persiyanov.reviewr/config.toml".source = link "herdr/reviewr.toml";
     ".local/libexec/herdr_merge_pull_request.sh".source = herdrMergeCommand;
   };
 }
