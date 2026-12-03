@@ -112,32 +112,36 @@ function existing_single_star_matches() {
   shopt -u nullglob
 }
 
+# The home directory of the user $1 (the current one when empty). Fails for a name that is not a plain
+# account name or names nobody; only a checked name reaches the shell.
+function user_home() {
+  if [[ -z "$1" ]]; then
+    (cd "$HOME" && pwd -P)
+  elif [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    local _home
+    _home="$(eval "printf '%s' ~$1")"
+    [[ "$_home" != '~'* ]] && printf '%s\n' "$_home"
+  else
+    return 1
+  fi
+}
+
 # The word $1 with a leading ~ or ~user expanded the way git expands a path value; any other word,
 # and a ~user that does not name a user, is returned as it is.
 # shellcheck disable=SC2088
 function expand_tilde() {
-  local _word="$1"
-  [[ "$_word" == '~'* ]] || {
-    printf '%s\n' "$_word"
-    return 0
-  }
-  local _user="${_word%%/*}"
-  _user="${_user#\~}"
-  local _rest="${_word#\~"$_user"}"
-  local _home
-  if [[ -z "$_user" ]]; then
-    _home="$(cd "$HOME" && pwd -P)"
-  elif [[ "$_user" =~ ^[A-Za-z0-9._-]+$ ]]; then
-    _home="$(eval "printf '%s' ~$_user")"
-    [[ "$_home" != '~'* ]] || {
-      printf '%s\n' "$_word"
-      return 0
-    }
-  else
-    printf '%s\n' "$_word"
+  if [[ "$1" != '~'* ]]; then
+    printf '%s\n' "$1"
     return 0
   fi
-  printf '%s%s\n' "$_home" "$_rest"
+  local _user="${1%%/*}"
+  _user="${_user#\~}"
+  local _home
+  if _home="$(user_home "$_user")"; then
+    printf '%s%s\n' "$_home" "${1#\~"$_user"}"
+  else
+    printf '%s\n' "$1"
+  fi
 }
 
 # The words of a git configuration entry ("key\nvalue", read from the configuration file in directory
