@@ -237,15 +237,17 @@ setup() {
   git init --quiet "$_repo"
   git -C "$_repo" config core.hooksPath .githooks
   git -C "$_repo" config core.fsmonitor ./.fsmonitor
-  git -C "$_repo" config core.pager ./missing-pager
+  git -C "$_repo" config core.pager "./missing-pager"
+  git -C "$_repo" config core.editor "missing-editor-word"
 
   run_launcher_in "$_repo"
 
   [ "$status" -eq 0 ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/.githooks") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/.fsmonitor") != null')" = true ]
-  # A command word names a file only when it exists, so a missing one is not denied.
-  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/missing-pager") != null')" = false ]
+  # A word that spells a path is denied before it exists; another word of a command only if it is a file.
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/missing-pager") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/missing-editor-word") != null')" = false ]
 }
 
 # false, not true: a true value would make every git command start a background fsmonitor daemon.
@@ -420,6 +422,21 @@ setup() {
 
   [ "$status" -eq 0 ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/linked-hooks") != null')" = true ]
+}
+
+@test "a configured script that is a symbolic link is denied together with its target" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  mkdir "$_repo/tools"
+  : >|"$_repo/real.sh"
+  ln -s ../real.sh "$_repo/tools/clean"
+  git -C "$_repo" config filter.x.clean ./tools/clean
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/tools/clean") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/real.sh") != null')" = true ]
 }
 
 @test "a configured path outside the launch directory is not denied" {

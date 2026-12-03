@@ -181,10 +181,14 @@ function configured_words() {
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
     _word="${_word#!}"
-    ((_every_word)) || [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]] || continue
     [[ -n "$_word" ]] || continue
-    _word="$(expand_tilde "$_word")"
-    printf 'C:%s\0' "$_word"
+    # A word that spells a path is denied even before it exists; any other word of a command only if it
+    # is a file now, since most words of an ordinary command are not.
+    if [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]]; then
+      printf 'P:%s\0' "$(expand_tilde "$_word")"
+    elif ((_every_word)); then
+      printf 'C:%s\0' "$_word"
+    fi
   done
 }
 
@@ -204,7 +208,8 @@ function lexical_path() {
   (IFS=/ && printf '/%s\n' "${_kept[*]}")
 }
 
-# The path $1 with the symbolic links of its deepest existing part resolved, whether or not it exists.
+# The path $1 with the symbolic links of its deepest existing part resolved, the last one included,
+# whether or not the path exists. A dangling link is the deepest part that exists as itself.
 function resolved_path() {
   local _path _tail=""
   _path="$(lexical_path "$1")"
@@ -212,11 +217,7 @@ function resolved_path() {
     _tail="/$(basename "$_path")$_tail"
     _path="$(dirname "$_path")"
   done
-  if [[ -d "$_path" ]]; then
-    _path="$(cd "$_path" && pwd -P)"
-  else
-    _path="$(cd "$(dirname "$_path")" && pwd -P)/$(basename "$_path")"
-  fi
+  _path="$(realpath "$_path")"
   printf '%s%s\n' "${_path%/}" "$_tail"
 }
 
