@@ -111,6 +111,25 @@ setup() {
 }
 
 # false, not true: a true value would make every git command start a background fsmonitor daemon.
+@test "a GIT_EXEC_PATH inside the launch directory is denied, and one that is the launch directory stops the launch" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  mkdir "$_repo/exec"
+  export GIT_EXEC_PATH="$_repo/exec"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/exec") != null')" = true ]
+
+  export GIT_EXEC_PATH="$_repo"
+  rm "$FAKE_LOG_DIR/settings.json"
+
+  run_launcher_in "$_repo"
+
+  assert_not_started
+}
+
 @test "a boolean core.fsmonitor names no path" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

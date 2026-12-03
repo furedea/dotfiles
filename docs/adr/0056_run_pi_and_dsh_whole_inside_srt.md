@@ -73,7 +73,8 @@ has little internal documentation, so wrapping it whole is the only method used 
     and any other word only when it is a file, since most words of an ordinary command are not
     files. A link is denied as written and with its target.
     Commands that environment variables select (`GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`,
-    `GIT_PAGER`, `GIT_EDITOR`, `VISUAL`, `EDITOR`, `PAGER`, and the like) in the launching shell are read the same way.
+    `GIT_PAGER`, `GIT_EDITOR`, `VISUAL`, `EDITOR`, `PAGER`, and the like) in the launching shell are read the same way, and `GIT_EXEC_PATH` is denied as a directory. A `.git`
+    that git cannot use (a pointer to a missing git directory) refuses the launch.
     Command-valued settings are read as words, not as a shell would run them: a command that builds
     its script path with a shell expansion (`sh -c '$PWD/payload'`) is not resolved, and stays
     accepted residual risk. A configuration file the agent cannot edit is the premise throughout.

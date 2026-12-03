@@ -96,6 +96,14 @@ function git_common_dir() {
   # as "no repository", or the Git directory would be left without its hooks and config denies.
   _error="$(env LC_ALL=C git rev-parse --git-dir 2>&1 >/dev/null || true)"
   [[ "$_error" == *"not a git repository"* ]] || fail "git could not inspect the repository: $_error"
+  # A .git file or directory that git cannot use is a broken repository, not an ordinary directory:
+  # treating it as one would leave a .git file that points at a missing git directory writable.
+  local _dir
+  _dir="$(pwd -P)"
+  while [[ "$_dir" != / ]]; do
+    [[ ! -e "$_dir/.git" && ! -L "$_dir/.git" ]] || fail "a .git at $_dir/.git is not usable by git: $_error"
+    _dir="$(dirname "$_dir")"
+  done
 }
 
 # The policy with the launch directory $1 and the Git directory $2 (or empty) as write roots, and the

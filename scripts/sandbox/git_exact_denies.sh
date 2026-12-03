@@ -301,6 +301,8 @@ function env_command_paths() {
       print_inside_roots C "$_launch_dir" "${_word#*:}" "$@"
     done < <(configured_words "$_launch_dir" $'env.command\n'"${!_var}")
   done
+  # The directory git runs its sub-programs from: a path value, refused when it is a write root.
+  [[ -z "${GIT_EXEC_PATH:-}" ]] || print_inside_roots P "$_launch_dir" "$GIT_EXEC_PATH" "$@"
 }
 
 # The paths inside the write roots $2... that the effective Git configuration of the repository at $1

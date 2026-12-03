@@ -216,3 +216,13 @@ setup() {
   assert_not_started
   [[ "$stderr" == *"dubious ownership"* ]]
 }
+
+@test "a .git file that points at a missing git directory stops the launch" {
+  mkdir "$WORK/broken"
+  printf 'gitdir: %s/missing\n' "$WORK" >|"$WORK/broken/.git"
+
+  run_launcher_in "$WORK/broken"
+
+  assert_not_started
+  [[ "$stderr" == *"not usable by git"* ]]
+}
