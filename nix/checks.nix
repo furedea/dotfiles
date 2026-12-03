@@ -189,6 +189,8 @@ let
           lib.unique (declaredSandbox.network.allowedDomains ++ expectedModelApiHosts)
         )
         && network.deniedDomains == [ ]
+        # Written out here, like the hosts: agent-config widening its sockets must not widen pi and dsh unseen.
+        && network.allowUnixSockets == [ "/nix/var/nix/daemon-socket/socket" ]
         && network.allowLocalBinding == declaredSandbox.network.allowLocalBinding;
       "${name}-sandbox-denies-agent-credentials" = includes [
         "~/.ssh"
