@@ -81,6 +81,23 @@ function run_agent_script() {
   [ "$(cat "$HOME/.pi/agent/hooks.json")" = "{}" ]
 }
 
+@test "a dsh profile manifest cannot be rewritten, nor its directory renamed aside" {
+  mkdir -p "$HOME/.dsh/profiles/web"
+  printf '{}\n' >|"$HOME/.dsh/profiles/web/package.json"
+  jq '.filesystem.allowWrite += ["~/.dsh"] | .filesystem.denyWrite += ["~/.dsh/profiles/*/package.json"]' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_agent_script "$HOME/work" 'echo x >|"$HOME/.dsh/profiles/web/other.json"'
+  [ "$status" -eq 0 ]
+
+  run_agent_script "$HOME/work" 'echo tampered >|"$HOME/.dsh/profiles/web/package.json"'
+  [ "$status" -ne 0 ]
+
+  run_agent_script "$HOME/work" 'mv "$HOME/.dsh/profiles/web" "$HOME/.dsh/profiles/aside"'
+  [ "$status" -ne 0 ]
+  [ -f "$HOME/.dsh/profiles/web/package.json" ]
+}
+
 # srt hands the command to bash -c after single-quoting each argument; this checks that nothing is lost or re-split.
 @test "arguments with spaces and shell metacharacters reach the agent unchanged" {
   cd "$HOME/work" || return 1
