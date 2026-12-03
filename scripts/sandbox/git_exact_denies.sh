@@ -243,11 +243,20 @@ function lexical_path() {
 }
 
 # The path $1 with the symbolic links of its deepest existing part resolved, the last one included,
-# whether or not the path exists. A dangling link is the deepest part that exists as itself.
+# whether or not the path exists. A dangling link is followed to the path it names.
 function resolved_path() {
-  local _path _tail=""
+  local _path _tail="" _target _hops=0
   _path="$(lexical_path "$1")"
-  while [[ ! -e "$_path" && "$_path" != / ]]; do
+  while [[ "$_path" != / ]]; do
+    if [[ -L "$_path" && ! -e "$_path" ]] && ((_hops < 20)); then
+      # A dangling link: follow its target by name, since the agent could create what it points at.
+      _hops=$((_hops + 1))
+      _target="$(readlink "$_path")"
+      [[ "$_target" == /* ]] || _target="$(dirname "$_path")/$_target"
+      _path="$(lexical_path "$_target")"
+      continue
+    fi
+    [[ ! -e "$_path" ]] || break
     _tail="/$(basename "$_path")$_tail"
     _path="$(dirname "$_path")"
   done

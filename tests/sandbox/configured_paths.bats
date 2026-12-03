@@ -144,6 +144,20 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/less") != null')" = false ]
 }
 
+@test "a hooks path that is a dangling link is denied together with the directory it points at" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  mkdir "$_repo/x"
+  ln -s x/hooks "$_repo/link"
+  git -C "$_repo" config core.hooksPath link
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/link") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/x/hooks") != null')" = true ]
+}
+
 @test "a boolean core.fsmonitor names no path" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"
