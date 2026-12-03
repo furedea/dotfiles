@@ -57,7 +57,9 @@ has little internal documentation, so wrapping it whole is the only method used 
     the repository the launch directory sits in; repositories below a launch directory that is
     no repository keep the pattern denies (srt's own `.git/hooks` and `.git/config`, plus the
     submodule and worktree files under `<launch dir>/**/.git`) but not the exact ones. Both are
-    accepted as residual risk.
+    accepted as residual risk. The exact denies are a snapshot of what exists at launch: a
+    worktree, submodule, or profile created during the session gets only the glob denies, which do
+    not stop a directory from being renamed aside.
 - Files the repository's own Git configuration makes git run sit inside the write roots, so the
     script also denies them by exact path when they lie inside the launch directory or the common
     Git directory. The `core.hooksPath` directory, the `core.fsmonitor` command, and the files of
