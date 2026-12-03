@@ -68,11 +68,12 @@ has little internal documentation, so wrapping it whole is the only method used 
     `include.path` (resolved against the configuration file that names them) are denied even
     before they exist, so the agent cannot create them. For the words of a command-valued setting
     (a filter, a pager, an editor, a helper, a driver, a `!`-alias, or any value that starts like
-    a path), a word that spells a path (`./x`, `../x`, `/x`, `~/x`) is denied even before it exists,
+    a path), a word that spells a path (`./x`, `../x`, `/x`, `~/x`, or any word with a slash in a command) is
+    denied even before it exists,
     and any other word only when it is a file, since most words of an ordinary command are not
     files. A link is denied as written and with its target.
     Commands that environment variables select (`GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`,
-    `GIT_PAGER`, `GIT_EDITOR`, and the like) in the launching shell are read the same way.
+    `GIT_PAGER`, `GIT_EDITOR`, `VISUAL`, `EDITOR`, `PAGER`, and the like) in the launching shell are read the same way.
     Command-valued settings are read as words, not as a shell would run them: a command that builds
     its script path with a shell expansion (`sh -c '$PWD/payload'`) is not resolved, and stays
     accepted residual risk. A configuration file the agent cannot edit is the premise throughout.

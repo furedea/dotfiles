@@ -188,17 +188,27 @@ function is_command_setting() {
   [[ "$1" == alias.* || "$1" == core.fsmonitor || "$1" == pager.* ]]
 }
 
+# Splits the string $1 into words the way a shell does for single quotes, double quotes, and backslashes
+# (xargs reads the same quoting), into the array named $2; an unbalanced quote falls back to splitting
+# on blanks.
+function shell_words() {
+  local -n _out="$2"
+  mapfile -d '' -t _out < <(printf '%s' "$1" | xargs -n1 printf '%s\0' 2>/dev/null)
+  ((${#_out[@]} > 0)) || read -r -a _out <<<"$1"
+}
+
 # shellcheck disable=SC2088
 function command_words() {
   local -a _words
-  read -r -a _words <<<"$2"
+  shell_words "$2" _words
   is_command_setting "$1" || _words=("${_words[0]:-}")
   local _word
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
     _word="${_word#!}"
     [[ -n "$_word" ]] || continue
-    if [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]]; then
+    if [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]] ||
+      { is_command_setting "$1" && [[ "$_word" == */* ]]; }; then
       printf 'P:%s\0' "$(expand_tilde "$_word")"
     elif is_command_setting "$1"; then
       printf 'C:%s\0' "$_word"
@@ -284,7 +294,7 @@ function print_inside_roots() {
 function env_command_paths() {
   local _var _word _launch_dir
   _launch_dir="$(pwd -P)"
-  for _var in GIT_EXTERNAL_DIFF GIT_SSH GIT_SSH_COMMAND GIT_ASKPASS SSH_ASKPASS GIT_PAGER GIT_EDITOR GIT_SEQUENCE_EDITOR GIT_PROXY_COMMAND; do
+  for _var in GIT_EXTERNAL_DIFF GIT_SSH GIT_SSH_COMMAND GIT_ASKPASS SSH_ASKPASS GIT_PAGER GIT_EDITOR GIT_SEQUENCE_EDITOR GIT_PROXY_COMMAND VISUAL EDITOR PAGER; do
     [[ -n "${!_var:-}" ]] || continue
     while IFS= read -r -d '' _word; do
       print_inside_roots C "$_launch_dir" "${_word#*:}" "$@"
