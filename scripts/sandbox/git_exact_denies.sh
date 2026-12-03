@@ -180,9 +180,11 @@ function configured_words() {
 # setting, the first word of any other, each marked "P:" when it spells a path (denied even before it
 # exists) and "C:" otherwise (denied only when it is a file now, since most words of an ordinary
 # command are not).
-# Whether every word of the setting $1 is part of a command (a filter, a pager, an editor, a helper, a
-# driver, an external diff, a !-alias), as opposed to a value that only starts with a path.
+# Whether every word of the value $2 of the setting $1 is part of a command (a filter, a pager, an
+# editor, a helper, a driver, an external diff, a !-alias or any other !-value such as a custom
+# submodule update), as opposed to a value that only starts with a path.
 function is_command_setting() {
+  [[ "$2" != '!'* ]] || return 0
   case "${1##*.}" in
     clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy | external | packobjectshook | defaultkeycommand | receivepack | uploadpack | difffilter) return 0 ;;
   esac
@@ -202,26 +204,26 @@ function shell_words() {
 function command_words() {
   local -a _words
   shell_words "$2" _words
-  is_command_setting "$1" || _words=("${_words[0]:-}")
+  is_command_setting "$1" "$2" || _words=("${_words[0]:-}")
   local _word _index=0
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
     _word="${_word#!}"
     if [[ -n "$_word" ]]; then
-      emit_command_word "$1" "$_word" "$_index"
+      emit_command_word "$1" "$_word" "$_index" "$2"
     fi
     _index=$((_index + 1))
   done
 }
 
-# One word $2 of a command (at position $3) of the setting $1, marked "P:" when it spells a path and
+# One word $2 of a command (at position $3) of the setting $1 whose value is $4, marked "P:" when it spells a path and
 # "C:" when it is a later word that is not one. The first word of a command is the program, which the
 # shell finds on PATH and not in the repository, so a bare one (nvim, vi, less) names no file.
 function emit_command_word() {
   if [[ "$2" == ./* || "$2" == ../* || "$2" == /* || "$2" == '~'* ]] ||
-    { is_command_setting "$1" && [[ "$2" == */* ]]; }; then
+    { is_command_setting "$1" "$4" && [[ "$2" == */* ]]; }; then
     printf 'P:%s\0' "$(expand_tilde "$2")"
-  elif is_command_setting "$1" && (($3 > 0)); then
+  elif is_command_setting "$1" "$4" && (($3 > 0)); then
     printf 'C:%s\0' "$2"
   fi
 }

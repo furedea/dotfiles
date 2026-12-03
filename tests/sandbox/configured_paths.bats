@@ -158,6 +158,18 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/x/hooks") != null')" = true ]
 }
 
+@test "the script of a custom submodule update procedure is denied by path" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  : >|"$_repo/update-payload"
+  git -C "$_repo" config submodule.sub.update "!sh update-payload"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/update-payload") != null')" = true ]
+}
+
 @test "a boolean core.fsmonitor names no path" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

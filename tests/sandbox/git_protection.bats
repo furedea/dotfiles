@@ -33,6 +33,7 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/hooks") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/config") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/config.worktree") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/commondir") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/commondir") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/worktrees/*/gitdir") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_linked"'/.git") != null')" = true ]

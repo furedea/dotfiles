@@ -130,6 +130,7 @@ function compose_settings() {
             $git_dir + "/hooks",
             $git_dir + "/config",
             $git_dir + "/config.worktree",
+            $git_dir + "/commondir",
             $git_dir + "/worktrees/*/config.worktree",
             $git_dir + "/worktrees/*/commondir",
             $git_dir + "/worktrees/*/gitdir",
