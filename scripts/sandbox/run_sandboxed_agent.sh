@@ -260,11 +260,12 @@ function configured_paths_of_repo() {
 # Those inside the launch directory or the Git directory $1 are inside a write root, so an agent
 # could rewrite them and have the next unsandboxed git command run its code. NUL-separated.
 function configured_command_paths() {
-  local _launch_dir _repo
+  local _launch_dir
   _launch_dir="$(pwd -P)"
   local -a _roots=("$_launch_dir")
   [[ -z "$1" ]] || _roots+=("$1")
   configured_paths_of_repo "$_launch_dir" "${_roots[@]}"
+  local _repo
   while IFS= read -r -d '' _repo; do
     configured_paths_of_repo "$_repo" "${_roots[@]}"
   done < <(submodule_dirs)
