@@ -169,21 +169,28 @@ function configured_words() {
       ;;
     alias.*) [[ "$_value" == '!'* ]] || return 0 ;;
   esac
+  command_words "$_name" "$_value"
+}
+
+# The words of the value $2 of the setting $1 that may name a file: every word of a command-valued
+# setting, the first word of any other, each marked "P:" when it spells a path (denied even before it
+# exists) and "C:" otherwise (denied only when it is a file now, since most words of an ordinary
+# command are not).
+# shellcheck disable=SC2088
+function command_words() {
   local _every_word=0
-  case "${_name##*.}" in
+  case "${1##*.}" in
     clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy | external | packobjectshook | defaultkeycommand | receivepack | uploadpack | difffilter) _every_word=1 ;;
   esac
-  [[ "$_name" != alias.* && "$_name" != core.fsmonitor && "$_name" != pager.* ]] || _every_word=1
+  [[ "$1" != alias.* && "$1" != core.fsmonitor && "$1" != pager.* ]] || _every_word=1
   local -a _words
-  read -r -a _words <<<"$_value"
+  read -r -a _words <<<"$2"
   ((_every_word)) || _words=("${_words[0]:-}")
   local _word
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
     _word="${_word#!}"
     [[ -n "$_word" ]] || continue
-    # A word that spells a path is denied even before it exists; any other word of a command only if it
-    # is a file now, since most words of an ordinary command are not.
     if [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]]; then
       printf 'P:%s\0' "$(expand_tilde "$_word")"
     elif ((_every_word)); then
