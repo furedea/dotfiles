@@ -93,6 +93,7 @@ let
       export SANDBOX_POLICY=${policyFileFor name}
       export SANDBOX_SRT_BIN=${lib.getExe srtPackage}
       export SANDBOX_TOOLS_PATH=${lib.makeBinPath tools}
+      export SANDBOX_LIBRARY_DIR=${../scripts/sandbox}
       ${builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh}
     '';
 in

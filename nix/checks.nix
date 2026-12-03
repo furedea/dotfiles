@@ -1051,6 +1051,7 @@ in
           && lib.hasInfix "SANDBOX_SRT_BIN=${builtins.unsafeDiscardStringContext (lib.getExe unstablePackages.sandbox-runtime)}\n" text
           && lib.hasInfix "SANDBOX_POLICY=${builtins.unsafeDiscardStringContext "${sandboxedAgent.policyFileFor name}"}\n" text
           && lib.hasInfix (builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh) text
+          && lib.hasInfix "SANDBOX_LIBRARY_DIR=${builtins.unsafeDiscardStringContext "${../scripts/sandbox}"}\n" text
         ) sandboxedAgentNames;
       sandboxed-agent-binaries =
         lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${unstablePackages.pi-coding-agent}/bin/pi"}\n" (

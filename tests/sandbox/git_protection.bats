@@ -269,6 +269,49 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/inc") != null')" = true ]
 }
 
+@test "from a subdirectory the submodules of the whole repository are inspected" {
+  local -r _primary="$PHYSICAL_TMPDIR/primary"
+  local -r _module="$PHYSICAL_TMPDIR/module"
+  git init --quiet "$_module"
+  git -C "$_module" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
+  git init --quiet "$_primary"
+  git -C "$_primary" -c protocol.file.allow=always submodule add --quiet "$_module" sub
+  mkdir "$_primary/nested" "$_primary/.git/modules/sub/evil-hooks"
+  git -C "$_primary/sub" config core.hooksPath "$_primary/.git/modules/sub/evil-hooks"
+
+  run_launcher_in "$_primary/nested"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/.git/modules/sub/evil-hooks") != null')" = true ]
+}
+
+@test "a submodule path holding the byte 0x01 gets its real .git file denied" {
+  local -r _primary="$PHYSICAL_TMPDIR/primary"
+  local -r _module="$PHYSICAL_TMPDIR/module"
+  local -r _sub=$'sub\001x'
+  git init --quiet "$_module"
+  git -C "$_module" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
+  git init --quiet "$_primary"
+  git -C "$_primary" -c protocol.file.allow=always submodule add --quiet "$_module" "$_sub"
+
+  run_launcher_in "$_primary"
+
+  [ "$status" -eq 0 ]
+  jq -e --arg path "$_primary/$_sub/.git" '.filesystem.denyWrite | index($path) != null' "$FAKE_LOG_DIR/settings.json"
+}
+
+@test "a config file inside the launch directory that GIT_CONFIG_GLOBAL selects is denied" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  printf '[user]\n\tname = someone\n' >|"$_repo/global.gitconfig"
+  export GIT_CONFIG_GLOBAL="$_repo/global.gitconfig"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/global.gitconfig") != null')" = true ]
+}
+
 @test "a configured path outside the launch directory is not denied" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

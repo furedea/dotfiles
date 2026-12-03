@@ -29,7 +29,8 @@ Seatbelt rules, the network proxy, and the mandatory `.git/hooks` and `.git/conf
 has little internal documentation, so wrapping it whole is the only method used for it.
 
 - `pi` and `dsh` on PATH are launchers (`nix/sandboxed_agent.nix`,
-    `scripts/sandbox/run_sandboxed_agent.sh`) that run the real binary under the pinned nixpkgs
+    `scripts/sandbox/run_sandboxed_agent.sh`, and the Git protections in
+    `scripts/sandbox/git_exact_denies.sh`) that run the real binary under the pinned nixpkgs
     srt, which is 0.0.83. nixpkgs' 0.0.52 cannot protect the contents of a directory with
     `denyWrite` (agent-harness#221).
 - The read-denied, writable, write-denied, and reachable sets come from the `sandbox` section of
@@ -64,7 +65,9 @@ has little internal documentation, so wrapping it whole is the only method used 
     before they exist, so the agent cannot create them. For the words of a command-valued setting
     (a filter, a pager, an editor, a helper, a driver, a `!`-alias, or any value that starts like
     a path) the existing ones are denied, since the words of an ordinary command are not files.
-    The configuration of the repository and of each checked-out submodule is read. A script or
+    The configuration of the repository and of each checked-out submodule is read, starting from the
+    top of the work tree, and a configuration file that lies inside a write root (one selected by
+    `GIT_CONFIG_GLOBAL`, an included file) is denied itself. A script or
     hook that the project itself tracks and the owner runs, such as a Makefile or a package
     script, stays writable: that is ordinary work in the repository, and the owner sees it in the
     diff.
