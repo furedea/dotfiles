@@ -439,6 +439,26 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/real.sh") != null')" = true ]
 }
 
+@test "an old-style submodule with its git directory inside gets exact denies for hooks and config" {
+  local -r _primary="$PHYSICAL_TMPDIR/primary"
+  local -r _module="$PHYSICAL_TMPDIR/module"
+  git init --quiet "$_module"
+  git -C "$_module" -c user.name=t -c user.email=t@example.com commit --quiet --allow-empty -m init
+  git init --quiet "$_primary"
+  git -C "$_primary" -c protocol.file.allow=always submodule add --quiet "$_module" sub
+  rm "$_primary/sub/.git"
+  mv "$_primary/.git/modules/sub" "$_primary/sub/.git"
+  git config --file "$_primary/sub/.git/config" --unset core.worktree
+
+  run_launcher_in "$_primary"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/sub/.git/hooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/sub/.git/config") != null')" = true ]
+  # The pointer-file deny is for a .git file; this one is a directory that git writes into.
+  [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/sub/.git") != null')" = false ]
+}
+
 @test "a configured path outside the launch directory is not denied" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

@@ -47,7 +47,9 @@ has little internal documentation, so wrapping it whole is the only method used 
     `modules/` and `worktrees/*/modules/`. The files that redirect Git to another directory are
     write-denied too, so a hostile directory cannot stand in for the real one: `commondir` and
     `gitdir` of each worktree, the `.git` file of a linked worktree, and the `.git` file of each
-    submodule under the launch directory that an index lists, nested ones included. Creating a worktree from inside the
+    submodule under the launch directory that an index lists, nested ones included. A submodule of
+    the old layout, with its git directory inside the work tree, gets exact denies for the `hooks` and
+    `config` of that directory. Creating a worktree from inside the
     sandbox therefore fails. srt protects the leaf a deny names, but not a directory that a `*` or
     `**` matched, so an agent could rename `worktrees/<id>` or a profile directory aside and move
     a planted copy into its place. At launch the script therefore also denies, by exact path,

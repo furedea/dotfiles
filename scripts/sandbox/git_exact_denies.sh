@@ -6,7 +6,7 @@
 # The .git files of the submodules that the index of work tree $1 lists, and, for each one that is
 # checked out, those of its own submodules, NUL-separated. A checked-out submodule has a .git file
 # holding the path of its git directory; rewriting it makes git read the hooks and config of a
-# directory the agent planted. An old-style .git directory is left writable: git itself writes there.
+# directory the agent planted. An old-style .git directory is listed too; the callers tell it from a file.
 # The status is nonzero when git cannot list an index, and the callers must stop the launch.
 function submodule_pointer_files() {
   local _dir="$1"
@@ -22,7 +22,7 @@ function submodule_pointer_files() {
   for _entry in "${_entries[@]}"; do
     [[ "$_entry" == 160000* ]] || continue
     _path="$_dir/${_entry#*$'\t'}"
-    [[ -d "$_path/.git" ]] || printf '%s\0' "$_path/.git"
+    printf '%s\0' "$_path/.git"
     if [[ -e "$_path/.git" ]]; then
       submodule_pointer_files "$_path" || return 1
     fi
@@ -43,7 +43,10 @@ function git_pointer_files() {
   if [[ -f "$_top/.git" ]]; then
     printf '%s\0' "$_top/.git"
   fi
-  submodule_pointer_files "$_top" 2>/dev/null || true
+  local _file
+  while IFS= read -r -d '' _file; do
+    [[ -d "$_file" ]] || printf '%s\0' "$_file"
+  done < <(submodule_pointer_files "$_top" 2>/dev/null || true)
 }
 
 # A JSON array of the paths read from stdin, NUL-separated.
@@ -232,11 +235,11 @@ function resolved_path() {
   printf '%s%s\n' "${_path%/}" "$_tail"
 }
 
-# The checked-out submodules of the repository, NUL-separated.
+# The checked-out submodules of the repository (a .git file or an old-style .git directory), NUL-separated.
 function submodule_dirs() {
   local _file
   while IFS= read -r -d '' _file; do
-    [[ ! -f "$_file" ]] || printf '%s\0' "${_file%/.git}"
+    [[ ! -e "$_file" ]] || printf '%s\0' "${_file%/.git}"
   done < <(submodule_pointer_files "$(work_tree_top)")
 }
 
@@ -341,6 +344,11 @@ function existing_protected_paths() {
   existing_single_star_matches
   [[ -n "$_git_dir" ]] || return 0
   configured_command_paths "$_git_dir"
+  # An old-style submodule keeps its git directory inside its work tree; srt protects the leaves it
+  # names but not the .git directory above them, so the hooks and config are denied by exact path.
+  while IFS= read -r -d '' _meta_dir; do
+    [[ ! -d "$_meta_dir/.git" ]] || printf '%s\0' "$_meta_dir/.git/hooks" "$_meta_dir/.git/config" "$_meta_dir/.git/config.worktree"
+  done < <(submodule_dirs)
   while IFS= read -r -d '' _meta_dir; do
     for _name in hooks config config.worktree commondir gitdir; do
       printf '%s\0' "$_meta_dir/$_name"
