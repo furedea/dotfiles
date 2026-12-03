@@ -182,6 +182,18 @@ profile_settings() {
   [ "$(cat "$PROFILE/config/hooks.json")" = '{"hooks":{}}' ]
 }
 
+@test "acp keeps a working hooks link already in the profile" {
+  create_user_hooks
+  mkdir -p "$PROFILE/config"
+  printf '%s\n' '{"hooks":{}}' >|"$BATS_TEST_TMPDIR/own_hooks.json"
+  ln -s "$BATS_TEST_TMPDIR/own_hooks.json" "$PROFILE/config/hooks.json"
+
+  run_wrapper acp --gemini-dir "$PROFILE" --app-data-dir antigravity-acp
+
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$PROFILE/config/hooks.json")" = "$BATS_TEST_TMPDIR/own_hooks.json" ]
+}
+
 # ============================================================
 # Nothing to restore
 # ============================================================
