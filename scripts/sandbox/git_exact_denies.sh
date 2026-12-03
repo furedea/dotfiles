@@ -132,12 +132,12 @@ function configured_words() {
       [[ -n "$_value" ]] || return 0
       [[ "$_value" != "~/"* ]] || _value="$(cd "$HOME" && pwd -P)/${_value#"~/"}"
       [[ "$_name" == core.hookspath || "$_value" == /* ]] || _value="$_file_dir/$_value"
-      printf 'P:%s\n' "$_value"
+      printf 'P:%s\0' "$_value"
       return 0
       ;;
     core.fsmonitor)
       [[ "${_value,,}" != true && "${_value,,}" != false && -n "$_value" ]] || return 0
-      printf 'P:%s\n' "$_value"
+      printf 'P:%s\0' "$_value"
       ;;
     alias.*) [[ "$_value" == '!'* ]] || return 0 ;;
     *)
@@ -157,14 +157,14 @@ function configured_words() {
     esac
     [[ -n "$_word" ]] || continue
     [[ "$_word" != "~/"* ]] || _word="$(cd "$HOME" && pwd -P)/${_word#"~/"}"
-    printf 'C:%s\n' "$_word"
+    printf 'C:%s\0' "$_word"
   done
 }
 
 # The absolute path $1 with ., .. and // resolved by name, whether or not it exists.
 function lexical_path() {
   local -a _parts
-  IFS=/ read -r -a _parts <<<"$1"
+  IFS=/ read -r -d '' -a _parts < <(printf '%s' "$1") || true
   local -a _kept=()
   local _part
   for _part in "${_parts[@]}"; do
@@ -194,7 +194,9 @@ function resolved_path() {
 }
 
 # The resolved path of $3 (relative to the directory $2), when it lies inside one of the write roots
-# that follow. $1 is "P" for a path that need not exist, "C" for one that must.
+# that follow. $1 is "P" for a path that need not exist, "C" for one that must. A "P" path that is a
+# write root itself is returned with a leading !, which the launcher turns into a refusal: denying
+# the whole root would stop all work, and leaving it writable would let the agent create the hooks.
 function resolved_inside_roots() {
   local _kind="$1"
   local _path="$3"
@@ -207,6 +209,9 @@ function resolved_inside_roots() {
   for _root in "$@"; do
     if [[ "$_path" == "$_root"/* ]]; then
       printf '%s\n' "$_path"
+      return 0
+    elif [[ "$_kind" == P && "$_path" == "$_root" ]]; then
+      printf '!%s\n' "$_path"
       return 0
     fi
   done
@@ -241,7 +246,7 @@ function configured_paths_of_repo() {
         resolved_inside_roots C "$_repo" "${_origin#file:}" "$@" | tr '\n' '\0' || true
       fi
     fi
-    while IFS= read -r _word; do
+    while IFS= read -r -d '' _word; do
       _path="$(resolved_inside_roots "${_word%%:*}" "$_top" "${_word#*:}" "$@")" || continue
       printf '%s\0' "$_path"
     done < <(configured_words "$_file_dir" "$_entry")

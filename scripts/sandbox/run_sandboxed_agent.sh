@@ -197,6 +197,7 @@ function exact_denies_json() {
   rm -f "$_heads"
   local _path
   for _path in "${_paths[@]}"; do
+    [[ "$_path" != '!'* ]] || fail "the Git configuration points a hook or command path at a write root: ${_path#!}"
     require_plain_path "a protected path" "$_path"
   done
   if ((${#_paths[@]} > 0)); then
@@ -220,6 +221,9 @@ function exec_srt() {
 }
 
 function main() {
+  # srt marks the processes it runs. A second srt cannot be applied inside one on macOS, and running the
+  # agent without it would depend on the outer policy, so say so instead of failing inside srt.
+  [[ "${SANDBOX_RUNTIME:-}" != 1 ]] || fail "already inside an srt sandbox; start $AGENT_NAME from outside it"
   require_executable "the agent" "$AGENT_BIN"
   require_executable srt "$SRT_BIN"
   [[ -r "$POLICY" ]] || fail "policy is not readable: $POLICY"

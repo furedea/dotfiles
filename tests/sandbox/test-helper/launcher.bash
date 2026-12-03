@@ -4,6 +4,8 @@
 # shellcheck disable=SC2034,SC2154
 
 function setup_launcher() {
+  # The suite may itself run inside an srt sandbox, which the launcher refuses to start from.
+  unset SANDBOX_RUNTIME
   SCRIPT="$REPO_ROOT/scripts/sandbox/run_sandboxed_agent.sh"
   AGENT_STUB="$BATS_TEST_TMPDIR/agent"
   SRT_STUB="$BATS_TEST_TMPDIR/srt"

@@ -217,6 +217,15 @@ setup() {
   assert_not_started
 }
 
+@test "a launch from inside an srt sandbox stops with a clear message" {
+  export SANDBOX_RUNTIME=1
+
+  run_launcher_in "$WORK"
+
+  assert_not_started
+  [[ "$stderr" == *"already inside an srt sandbox"* ]]
+}
+
 @test "a missing srt stops the launch and the agent never runs" {
   rm "$SRT_STUB"
 

@@ -80,6 +80,8 @@ has little internal documentation, so wrapping it whole is the only method used 
     directory becomes a write root: `~/.ssh` would take `authorized_keys`, and `~/.config` the
     `gh` login. srt 0.0.83 already refuses a malformed settings file instead of running with its
     defaults; the script's check also rejects a well-formed policy that dropped a protection.
+- Starting pi or dsh from inside an srt sandbox (a subagent that runs the binary by name) is
+    refused with a message, because a second srt cannot be applied there on macOS.
 - The launcher execs srt after opening the settings through a descriptor and removing the file, so
     it adds no process between the caller and the agent: signals reach srt directly and nothing is
     left in the temp directory.

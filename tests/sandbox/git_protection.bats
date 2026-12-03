@@ -312,6 +312,30 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/global.gitconfig") != null')" = true ]
 }
 
+@test "a hooks path that is the launch directory itself stops the launch" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  git -C "$_repo" config core.hooksPath "$_repo"
+
+  run_launcher_in "$_repo"
+
+  assert_not_started
+  [[ "$stderr" == *"write root"* ]]
+}
+
+@test "a configured hooks directory with a newline in its name is denied whole" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  local -r _dir=$'hooks\ndir'
+  git init --quiet "$_repo"
+  mkdir "$_repo/$_dir"
+  git -C "$_repo" config core.hooksPath "$_dir"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  jq -e --arg path "$_repo/$_dir" '.filesystem.denyWrite | index($path) != null' "$FAKE_LOG_DIR/settings.json"
+}
+
 @test "a configured path outside the launch directory is not denied" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"
