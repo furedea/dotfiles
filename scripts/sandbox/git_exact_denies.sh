@@ -335,23 +335,33 @@ function configured_command_paths() {
   done < <(submodule_dirs)
 }
 
-# Everything that is denied by its exact path because it exists at launch, NUL-separated.
+# The hooks and config of the git directory inside each old-style submodule, NUL-separated. srt
+# protects the leaves it names but not the .git directory above them, so they are denied by exact path.
+function old_style_submodule_denies() {
+  local _dir
+  while IFS= read -r -d '' _dir; do
+    [[ ! -d "$_dir/.git" ]] || printf '%s\0' "$_dir/.git/hooks" "$_dir/.git/config" "$_dir/.git/config.worktree"
+  done < <(submodule_dirs)
+}
+
+# The files of every worktree and module git directory listed in the file $2 under $1 that redirect
+# git or hold its hooks and configuration, NUL-separated.
+function metadata_dir_denies() {
+  local _dir _name
+  while IFS= read -r -d '' _dir; do
+    for _name in hooks config config.worktree commondir gitdir; do
+      printf '%s\0' "$_dir/$_name"
+    done
+  done < <(git_metadata_dirs "$1" "$2")
+}
+
+# Everything that is denied by its exact path because it exists at launch, NUL-separated: the Git
+# directory $1 (or empty outside a repository) and the file $2 listing its HEAD files.
 function existing_protected_paths() {
-  local _git_dir="$1"
-  local _head_files="$2"
-  local _meta_dir _name
   git_pointer_files
   existing_single_star_matches
-  [[ -n "$_git_dir" ]] || return 0
-  configured_command_paths "$_git_dir"
-  # An old-style submodule keeps its git directory inside its work tree; srt protects the leaves it
-  # names but not the .git directory above them, so the hooks and config are denied by exact path.
-  while IFS= read -r -d '' _meta_dir; do
-    [[ ! -d "$_meta_dir/.git" ]] || printf '%s\0' "$_meta_dir/.git/hooks" "$_meta_dir/.git/config" "$_meta_dir/.git/config.worktree"
-  done < <(submodule_dirs)
-  while IFS= read -r -d '' _meta_dir; do
-    for _name in hooks config config.worktree commondir gitdir; do
-      printf '%s\0' "$_meta_dir/$_name"
-    done
-  done < <(git_metadata_dirs "$_git_dir" "$_head_files")
+  [[ -n "$1" ]] || return 0
+  configured_command_paths "$1"
+  old_style_submodule_denies
+  metadata_dir_denies "$1" "$2"
 }
