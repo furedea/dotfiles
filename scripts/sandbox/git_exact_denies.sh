@@ -156,7 +156,8 @@ function expand_tilde() {
 # shellcheck disable=SC2088
 function configured_words() {
   local _key="${2%%$'\n'*}"
-  local _value="${2#*$'\n'}"
+  local _value=""
+  [[ "$2" != *$'\n'* ]] || _value="${2#*$'\n'}"
   local _name="${_key,,}"
   case "$_name" in
     core.hookspath | include.path | includeif.*.path)
