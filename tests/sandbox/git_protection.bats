@@ -201,6 +201,22 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_primary"'/sub/.githooks") != null')" = true ]
 }
 
+@test "a script that an interpreter in a configured command runs is denied by path" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  : >|"$_repo/.git/payload"
+  : >|"$_repo/helper.py"
+  git -C "$_repo" config filter.evil.clean "sh .git/payload"
+  git -C "$_repo" config alias.go '!python3 helper.py --fast'
+  git -C "$_repo" config user.name payload
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/.git/payload") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/helper.py") != null')" = true ]
+}
+
 @test "a configured path outside the launch directory is not denied" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

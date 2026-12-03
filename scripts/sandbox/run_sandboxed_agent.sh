@@ -192,24 +192,44 @@ function existing_single_star_matches() {
   shopt -u nullglob
 }
 
-# The path a git configuration entry ("key\nvalue") names, with a leading ~/ expanded: the value of
-# core.hooksPath and core.fsmonitor in any form, or the first word of any other value that starts
-# like a path. Fails for an entry that names none. Git expands a leading ~/ in a path value itself,
-# so the literal tilde is meant.
+# The words of a git configuration entry ("key\nvalue") that may name a file git runs or reads, one per
+# line, with a leading ~/ expanded. For core.hooksPath, core.fsmonitor, and include.path that is the
+# value; for a command-valued setting (a filter, a pager, an editor, a helper, a driver, or a
+# !-prefixed alias) every word, since an interpreter takes the script as an argument (sh .git/payload);
+# for anything else the first word, when it starts like a path. Git expands a leading ~/ in a path
+# value itself, so the literal tilde is meant.
 # shellcheck disable=SC2088
-function configured_path() {
+function configured_words() {
   local _key="${1%%$'\n'*}"
-  local _word="${1#*$'\n'}"
-  _word="${_word%% *}"
-  case "${_key,,}" in
-    core.hookspath | core.fsmonitor) ;;
-    *) [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == "~/"* ]] || return 1 ;;
+  local _value="${1#*$'\n'}"
+  local _name="${_key,,}"
+  local -a _words
+  read -r -a _words <<<"$_value"
+  case "$_name" in
+    core.hookspath | core.fsmonitor | include.path | includeif.*.path) _words=("${_words[0]:-}") ;;
+    alias.*) [[ "$_value" == '!'* ]] || _words=() ;;
+    *)
+      case "${_name##*.}" in
+        clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy) ;;
+        *) _words=("${_words[0]:-}") ;;
+      esac
+      ;;
   esac
-  if [[ "$_word" == "~/"* ]]; then
-    printf '%s/%s\n' "$(cd "$HOME" && pwd -P)" "${_word#"~/"}"
-  else
-    printf '%s\n' "$_word"
-  fi
+  local _word
+  for _word in "${_words[@]}"; do
+    _word="${_word//[\'\"]/}"
+    _word="${_word#!}"
+    case "$_name" in
+      core.hookspath | core.fsmonitor | include.path | includeif.*.path | alias.* | *.clean | *.smudge | *.process | *.command | *.textconv | *.driver | *.helper | *.program | *.pager | *.editor | *.sshcommand | *.cmd | *.askpass | *.gitproxy) ;;
+      *) [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == "~/"* ]] || continue ;;
+    esac
+    [[ -n "$_word" ]] || continue
+    if [[ "$_word" == "~/"* ]]; then
+      printf '%s/%s\n' "$(cd "$HOME" && pwd -P)" "${_word#"~/"}"
+    else
+      printf '%s\n' "$_word"
+    fi
+  done
 }
 
 # The resolved path of $2 (relative to the directory $1), when it exists inside one of the write roots
@@ -248,9 +268,10 @@ function configured_paths_of_repo() {
   _top="$(git -C "$_repo" rev-parse --show-toplevel)"
   local _entry _word _path
   while IFS= read -r -d '' _entry; do
-    _word="$(configured_path "$_entry")" || continue
-    _path="$(resolved_inside_roots "$_top" "$_word" "$@")" || continue
-    printf '%s\0' "$_path"
+    while IFS= read -r _word; do
+      _path="$(resolved_inside_roots "$_top" "$_word" "$@")" || continue
+      printf '%s\0' "$_path"
+    done < <(configured_words "$_entry")
   done < <(git -C "$_repo" config --list -z)
 }
 

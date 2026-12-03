@@ -68,6 +68,19 @@ function run_agent_script() {
   [ "$status" -ne 0 ]
 }
 
+@test "the agent's state directory is writable except what agent-harness deploys into it" {
+  mkdir -p "$HOME/.pi/agent"
+  printf '{}\n' >|"$HOME/.pi/agent/hooks.json"
+
+  run_agent_script "$HOME/work" 'echo ok >|"$HOME/.pi/agent/session.json"'
+  [ "$status" -eq 0 ]
+  [ -e "$HOME/.pi/agent/session.json" ]
+
+  run_agent_script "$HOME/work" 'echo tampered >|"$HOME/.pi/agent/hooks.json"'
+  [ "$status" -ne 0 ]
+  [ "$(cat "$HOME/.pi/agent/hooks.json")" = "{}" ]
+}
+
 # srt hands the command to bash -c after single-quoting each argument; this checks that nothing is lost or re-split.
 @test "arguments with spaces and shell metacharacters reach the agent unchanged" {
   cd "$HOME/work" || return 1
