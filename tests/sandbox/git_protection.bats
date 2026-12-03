@@ -225,5 +225,7 @@ setup() {
   run_launcher_in "$WORK/broken"
 
   assert_not_started
-  [[ "$stderr" == *"not usable by git"* ]]
+  # Older git answers "not a git repository", so the launcher's own search finds the .git; newer git
+  # fails on the gitfile itself, which the launcher reports as an inspection failure. Both refuse.
+  [[ "$stderr" == *"not usable by git"* || "$stderr" == *"git could not inspect the repository"* ]]
 }
