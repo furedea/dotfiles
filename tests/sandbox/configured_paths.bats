@@ -130,6 +130,20 @@ setup() {
   assert_not_started
 }
 
+@test "the program of a command is found on PATH, so a directory of that name in the repository stays writable" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  mkdir "$_repo/nvim" "$_repo/less"
+  git -C "$_repo" config core.editor nvim
+  git -C "$_repo" config core.pager "less -R"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/nvim") != null')" = false ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/less") != null')" = false ]
+}
+
 @test "a boolean core.fsmonitor names no path" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

@@ -203,18 +203,27 @@ function command_words() {
   local -a _words
   shell_words "$2" _words
   is_command_setting "$1" || _words=("${_words[0]:-}")
-  local _word
+  local _word _index=0
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
     _word="${_word#!}"
-    [[ -n "$_word" ]] || continue
-    if [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]] ||
-      { is_command_setting "$1" && [[ "$_word" == */* ]]; }; then
-      printf 'P:%s\0' "$(expand_tilde "$_word")"
-    elif is_command_setting "$1"; then
-      printf 'C:%s\0' "$_word"
+    if [[ -n "$_word" ]]; then
+      emit_command_word "$1" "$_word" "$_index"
     fi
+    _index=$((_index + 1))
   done
+}
+
+# One word $2 of a command (at position $3) of the setting $1, marked "P:" when it spells a path and
+# "C:" when it is a later word that is not one. The first word of a command is the program, which the
+# shell finds on PATH and not in the repository, so a bare one (nvim, vi, less) names no file.
+function emit_command_word() {
+  if [[ "$2" == ./* || "$2" == ../* || "$2" == /* || "$2" == '~'* ]] ||
+    { is_command_setting "$1" && [[ "$2" == */* ]]; }; then
+    printf 'P:%s\0' "$(expand_tilde "$2")"
+  elif is_command_setting "$1" && (($3 > 0)); then
+    printf 'C:%s\0' "$2"
+  fi
 }
 
 # The absolute path $1 with ., .. and // resolved by name, whether or not it exists.

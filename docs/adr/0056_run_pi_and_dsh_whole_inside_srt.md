@@ -70,8 +70,8 @@ has little internal documentation, so wrapping it whole is the only method used 
     (a filter, a pager, an editor, a helper, a driver, a `!`-alias, or any value that starts like
     a path), a word that spells a path (`./x`, `../x`, `/x`, `~/x`, or any word with a slash in a command) is
     denied even before it exists,
-    and any other word only when it is a file, since most words of an ordinary command are not
-    files. A link is denied as written and with its target.
+    and any other word after the first only when it is a file, since most words of an ordinary
+    command are not files and the first is a program that the shell finds on PATH. A link is denied as written and with its target.
     Commands that environment variables select (`GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`,
     `GIT_PAGER`, `GIT_EDITOR`, `VISUAL`, `EDITOR`, `PAGER`, and the like) in the launching shell are read the same way, and `GIT_EXEC_PATH` is denied as a directory. A `.git`
     that git cannot use (a pointer to a missing git directory) refuses the launch.
