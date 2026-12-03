@@ -130,18 +130,17 @@ function user_home() {
 # and a ~user that does not name a user, is returned as it is.
 # shellcheck disable=SC2088
 function expand_tilde() {
-  if [[ "$1" != '~'* ]]; then
+  local _head="${1%%/*}"
+  if [[ "$_head" != '~'* ]]; then
     printf '%s\n' "$1"
     return 0
   fi
-  local _user="${1%%/*}"
-  _user="${_user#\~}"
   local _home
-  if _home="$(user_home "$_user")"; then
-    printf '%s%s\n' "$_home" "${1#\~"$_user"}"
-  else
+  _home="$(user_home "${_head#\~}")" || {
     printf '%s\n' "$1"
-  fi
+    return 0
+  }
+  printf '%s%s\n' "$_home" "${1#"$_head"}"
 }
 
 # The words of a git configuration entry ("key\nvalue", read from the configuration file in directory
