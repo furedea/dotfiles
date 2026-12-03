@@ -11,21 +11,18 @@
   "flake.nix": [
     "tests/nix/configuration.bats",
     "tests/nix/agent_hook.bats",
-    "tests/nix/codex_notification.bats",
     "tests/herdr/herdr_command.bats",
     "tests/terminal-browser/terminal_browser.bats"
   ],
   "flake.lock": [
     "tests/nix/configuration.bats",
     "tests/nix/agent_hook.bats",
-    "tests/nix/codex_notification.bats",
     "tests/herdr/herdr_command.bats",
     "tests/terminal-browser/terminal_browser.bats"
   ],
   "nix/**": [
     "tests/nix/configuration.bats",
     "tests/nix/agent_hook.bats",
-    "tests/nix/codex_notification.bats",
     "tests/herdr/herdr_command.bats",
     "tests/terminal-browser/terminal_browser.bats"
   ],
@@ -33,14 +30,7 @@
     "tests/github/test_repo.py",
     "tests/github/test_repo_cli.py"
   ],
-  "herdr/plugin_sync.py": [
-    "tests/herdr/test_plugin_sync_cli.py",
-    "tests/herdr/test_plugin_sync.py"
-  ],
   "herdr/config.toml": [
-    "tests/herdr/test_popup_command.py"
-  ],
-  "herdr/reviewr.toml": [
     "tests/herdr/test_popup_command.py"
   ],
   "herdr/merge_pull_request.py": [

@@ -170,7 +170,7 @@ from `zsh/.zshenv` and from the Claude Code and Codex environments. lspmux liste
 on a Unix socket under `~/Library/Application Support/lspmux/` instead of TCP.
 
 Activation rebuilds the Zsh completion cache, reports how to export the SSH public key
-from 1Password when it is missing, and reconciles the commit-pinned Herdr plugin set.
+from 1Password when it is missing, and reloads the running Herdr server's config.
 
 ### AI Agent Environment
 
@@ -178,9 +178,7 @@ The [agent-config](https://github.com/furedea/agent-config) repository owns the 
 cross-provider agent source: instructions, policies, hooks, skills, and provider settings for Claude Code,
 Codex, and pi. The
 [agent-harness](https://github.com/furedea/agent-harness) flake renders and deploys
-that source for each provider. This repository also builds release-matched Herdr
-hook bundle and composes it through the module's generic `hooks`
-boundary. Herdr comes from the pinned flake input.
+that source for each provider.
 
 Agents run `gh` as a GitHub App, not as the owner. The `agent-github-token` launchd
 agent mints a one-hour installation token with a fixed permission list every 15 minutes, revoking the one from two runs ago, into
@@ -201,9 +199,11 @@ documented in agent-config's README and
 [ADRs](https://github.com/furedea/agent-config/tree/main/docs/adr), such as
 [ADR-0012](https://github.com/furedea/agent-config/blob/main/docs/adr/0012_keep_the_personal_agent_source_in_its_own_repository.md).
 
-Herdr is pinned as a flake input and replaces tmux for local and managed remote
-terminal sessions. The local configuration uses `ctrl+a` as its prefix and adds
-popup commands for Yazi, Lazygit, a scratch shell, and the `reviewr` plugin.
+Herdr replaces tmux for local and managed remote terminal sessions. It is only a
+terminal UI: agents run in T3 Code, so it carries no agent skill, hooks, or plugins
+([ADR-0057](docs/adr/0057_keep_herdr_as_a_terminal_ui_without_agent_integrations.md)).
+The local configuration uses `ctrl+a` as its prefix and adds popup commands for Yazi,
+Lazygit, a scratch shell, gh-dash, and squash-merging the current pull request.
 
 Attach directly to a managed remote host with:
 
@@ -211,13 +211,6 @@ Attach directly to a managed remote host with:
 herdr --remote <ssh-target>
 herdr --remote <ssh-target> --session <name>
 ```
-
-The `persiyanov.reviewr` plugin is built from its pinned source by
-[`nix/packages/herdr_reviewr_plugin.nix`](nix/packages/herdr_reviewr_plugin.nix), declared in
-[`nix/home/default.nix`](nix/home/default.nix), linked during Home Manager
-activation by [`herdr/plugin_sync.py`](herdr/plugin_sync.py), and justified by
-[`ADR-0002`](docs/adr/0002_manage_herdr_plugins_through_home_manager_activation.md) and
-[`ADR-0049`](docs/adr/0049_link_the_herdr_reviewr_plugin_built_from_its_pinned_source.md).
 
 #### Development Cycle
 
@@ -241,7 +234,7 @@ The following repository sources are linked directly into the home directory:
 | `ghostty/config`                             | `~/.config/ghostty/config`             |
 | `zed/settings.json`                          | `~/.config/zed/settings.json`          |
 | `karabiner/karabiner.json`                   | `~/.config/karabiner/karabiner.json`   |
-| `herdr/config.toml`, `herdr/reviewr.toml`    | Herdr config and reviewr plugin config |
+| `herdr/config.toml`                          | `~/.config/herdr/config.toml`          |
 | `dprint.json`                                | `~/dprint.json`                        |
 | `.editorconfig`                              | `~/.editorconfig`                      |
 
@@ -258,7 +251,7 @@ reference files.
 ├── docs/adr/                  # Durable architecture decisions
 ├── zsh/ and bash/             # Interactive shell configuration
 ├── nvim/ and vim/             # Editor configuration
-├── herdr/                     # Herdr UI and plugin synchronization
+├── herdr/                     # Herdr UI and its pull-request merge popup
 ├── scripts/                   # Shell scripts that Nix packages
 ├── .agents/                   # Repository rules for the agent harness hooks
 ├── ghostty/                   # Terminal configuration

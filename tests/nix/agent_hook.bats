@@ -10,7 +10,7 @@ setup() {
   REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 }
 
-@test "rendered hooks use managed Herdr assets and no Moshi hook" {
+@test "rendered hooks carry neither Herdr nor Moshi hooks" {
   run --separate-stderr nix build --no-link --print-out-paths \
     "$REPO_ROOT#homeConfigurations.\"kaito@mbp\".activationPackage"
 
@@ -26,9 +26,9 @@ setup() {
   _rendered=$(grep -oE '/nix/store/[a-z0-9]+-agent-harness-rendered' "$_activation" | head -n 1)
   local _claude_settings="$_rendered/.claude/settings.json"
 
-  [ -f "$_generation/home-files/.codex/hooks/external/herdr/herdr-agent-state.sh" ]
   [ -n "$_rendered" ]
-  [ -f "$_rendered/.claude/hooks/external/herdr/herdr-agent-state.sh" ]
+  [ ! -e "$_generation/home-files/.codex/hooks/external/herdr" ]
+  [ ! -e "$_rendered/.claude/hooks/external/herdr" ]
   [ ! -e "$_generation/home-files/.claude/settings.json" ]
   grep -Fq 'sync-claude-settings' "$_activation"
   grep -Fq -- "--source $_claude_settings" "$_activation"
@@ -36,16 +36,14 @@ setup() {
   local _source
   _source=$(nix build --no-link --print-out-paths --inputs-from "$REPO_ROOT" agent-config#default)
   cmp "$_source/AGENTS.md" "$_rendered/.claude/CLAUDE.md"
-  # shellcheck disable=SC2016
-  grep -Fq -- \
-    'bash \"$HOME/.codex/hooks/external/herdr/herdr-agent-state.sh\" session' \
-    "$_codex_hooks"
   jq -e '
     .hooks.Stop
       | any(.[]; any(.hooks[]; .command == "\"$HOME/.claude/hooks/verification_session.py\" codex stop"))
   ' "$_codex_hooks" >/dev/null
   run ! grep -Fq -- moshi-hook "$_codex_hooks"
   run ! grep -Fq -- moshi-hook "$_claude_settings"
+  run ! grep -Fq -- herdr-agent-state "$_codex_hooks"
+  run ! grep -Fq -- herdr-agent-state "$_claude_settings"
 }
 
 @test "rendered agents deploy the dotfiles-owned nix-dotfiles skill" {
