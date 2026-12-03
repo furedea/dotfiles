@@ -98,6 +98,13 @@ function run_agent_script() {
   [ -f "$HOME/.dsh/profiles/web/package.json" ]
 }
 
+@test "srt marks the agent with SANDBOX_RUNTIME=1, which the launcher refuses to start under" {
+  run_agent_script "$HOME/work" 'printf "%s\n" "$SANDBOX_RUNTIME"'
+
+  [ "$status" -eq 0 ]
+  [ "$output" = 1 ]
+}
+
 # srt hands the command to bash -c after single-quoting each argument; this checks that nothing is lost or re-split.
 @test "arguments with spaces and shell metacharacters reach the agent unchanged" {
   cd "$HOME/work" || return 1
