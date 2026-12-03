@@ -293,11 +293,11 @@ let
     enableAgentBrowserAccess = false;
     defaultAutoPull = true;
     defaultModelSelection = {
-      instanceId = "claudeAgent";
-      model = "claude-opus-5-5";
+      instanceId = "antigravity";
+      model = "gemini-4-neon";
       options = [
         {
-          id = "effort";
+          id = "thought_level";
           value = "medium";
         }
       ];
