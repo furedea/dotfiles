@@ -409,6 +409,19 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/payload") != null')" = true ]
 }
 
+@test "a hooks path that is a symbolic link to outside the write roots is denied as written" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  mkdir "$PHYSICAL_TMPDIR/elsewhere"
+  ln -s "$PHYSICAL_TMPDIR/elsewhere" "$_repo/linked-hooks"
+  git -C "$_repo" config core.hooksPath linked-hooks
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/linked-hooks") != null')" = true ]
+}
+
 @test "a configured path outside the launch directory is not denied" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

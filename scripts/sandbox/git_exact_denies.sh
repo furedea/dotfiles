@@ -220,31 +220,6 @@ function resolved_path() {
   printf '%s%s\n' "${_path%/}" "$_tail"
 }
 
-# The resolved path of $3 (relative to the directory $2), when it lies inside one of the write roots
-# that follow. $1 is "P" for a path that need not exist, "C" for one that must. A "P" path that is a
-# write root itself is returned with a leading !, which the launcher turns into a refusal: denying
-# the whole root would stop all work, and leaving it writable would let the agent create the hooks.
-function resolved_inside_roots() {
-  local _kind="$1"
-  local _path="$3"
-  local _base="$2"
-  shift 3
-  [[ "$_path" == /* ]] || _path="$_base/$_path"
-  [[ "$_kind" == P || -e "$_path" ]] || return 1
-  _path="$(resolved_path "$_path")"
-  local _root
-  for _root in "$@"; do
-    if [[ "$_path" == "$_root"/* ]]; then
-      printf '%s\n' "$_path"
-      return 0
-    elif [[ "$_kind" == P && "$_path" == "$_root" ]]; then
-      printf '!%s\n' "$_path"
-      return 0
-    fi
-  done
-  return 1
-}
-
 # The checked-out submodules of the repository, NUL-separated.
 function submodule_dirs() {
   local _file
@@ -253,11 +228,40 @@ function submodule_dirs() {
   done < <(submodule_pointer_files "$(work_tree_top)")
 }
 
-# Prints, NUL-terminated, what resolved_inside_roots prints for the same arguments; nothing otherwise.
+# Prints the path $2 NUL-terminated when it lies inside one of the write roots that follow $2. $1 is
+# "P" for a path that need not exist, "C" for one that must. A "P" path that is a write root itself is
+# printed with a leading !, which the launcher turns into a refusal: denying the whole root would stop
+# all work, and leaving it writable would let the agent create the hooks.
+function print_if_inside_roots() {
+  local _kind="$1"
+  local _path="$2"
+  shift 2
+  local _root
+  for _root in "$@"; do
+    if [[ "$_path" == "$_root"/* ]]; then
+      printf '%s\0' "$_path"
+      return 0
+    elif [[ "$_kind" == P && "$_path" == "$_root" ]]; then
+      printf '!%s\0' "$_path"
+      return 0
+    fi
+  done
+  return 0
+}
+
+# Prints, NUL-terminated, the path $3 (relative to the directory $2) as written and, when a symbolic
+# link makes it differ, with the links resolved, each when it lies inside a write root $4... The
+# written spelling matters: the agent could replace a link that points outside the roots by a
+# directory of its own, so the entry inside the roots is denied as well as the target.
 function print_inside_roots() {
-  local _path
-  _path="$(resolved_inside_roots "$@")" || return 0
-  printf '%s\0' "$_path"
+  local _kind="$1"
+  local _path="$3"
+  local _base="$2"
+  shift 3
+  [[ "$_path" == /* ]] || _path="$_base/$_path"
+  [[ "$_kind" == P || -e "$_path" || -L "$_path" ]] || return 0
+  print_if_inside_roots "$_kind" "$(lexical_path "$_path")" "$@"
+  print_if_inside_roots "$_kind" "$(resolved_path "$_path")" "$@"
 }
 
 # The files inside the write roots $1... that environment variables make git run (an external diff, an
