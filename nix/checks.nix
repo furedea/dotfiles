@@ -25,10 +25,6 @@ let
   mbaHome = mba.home-manager.users.kaito;
   codexPackage = pkgs.callPackage ./packages/codex.nix { };
   agentDesktopPackage = pkgs.callPackage ./packages/agent_desktop.nix { };
-  herdrReviewrPlugin =
-    inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.callPackage
-      ./packages/herdr_reviewr_plugin.nix
-      { };
   atuinServerPackage =
     inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.callPackage
       ./packages/atuin_server.nix
@@ -38,9 +34,9 @@ let
   antigravityWrapperText = lib.concatMapStrings (package: package.text or "") (
     builtins.filter (package: (package.name or "") == "agy") home.home.packages
   );
-  codexWrapperText =
-    (builtins.head (builtins.filter (package: (package.name or "") == "codex") home.home.packages))
-    .text;
+  homeCodex = builtins.head (
+    builtins.filter (package: (package.pname or package.name) == "codex") home.home.packages
+  );
   t3Service = mbpHome.launchd.agents.t3-server.config;
   atuinServer = mbpHome.launchd.agents.atuin-server.config;
   atuinServerEnv = atuinServer.EnvironmentVariables;
@@ -570,7 +566,14 @@ in
       lspmux-unix-socket-only =
         (lspSettings.listen or null) == lspmuxSocket && (lspSettings.connect or null) == lspmuxSocket;
       carapace-no-uninstalled-bridge = !(lib.hasInfix "inshellisense" (builtins.readFile ../zsh/.zshrc));
-      hooks-compose-herdr-only = builtins.attrNames home.programs.agent-harness.hooks == [ "herdr" ];
+      # Agents run in T3 Code, so Herdr stays a terminal UI with no agent skill, hook, plugin, or herdr-core.
+      herdr-terminal-ui-only =
+        builtins.elem "herdr" homeNames
+        && !(builtins.elem "herdr-core" homeNames)
+        && !(home.programs.agent-harness.skills ? herdr)
+        && builtins.attrNames home.programs.agent-harness.hooks == [ ]
+        && !(home.home.activation ? herdrPlugins)
+        && !(lib.any (lib.hasPrefix ".config/herdr/plugins/") (builtins.attrNames home.home.file));
       # Sandboxed agents cannot write ~/.local/state/nvim, so Neovim would drop nvim.log in the workspace.
       agent-nvim-log-in-writable-state =
         let
@@ -656,8 +659,7 @@ in
       # Building codexPackage runs its install check: the vendor Developer ID signature must survive.
       codex-official-signed-release =
         lib.hasInfix "/releases/download/rust-v${codexPackage.version}/" codexPackage.src.url
-        && lib.hasInfix (builtins.unsafeDiscardStringContext "${codexPackage}/bin/codex") codexWrapperText
-        && !(lib.hasInfix "llm-agents" codexWrapperText);
+        && homeCodex.outPath == codexPackage.outPath;
       no-unguarded-agent-packages = !(builtins.elem "opencode" homeNames);
       # lefthook before 2.1.6 runs hook commands under a pty, which agent sandboxes deny.
       sandbox-compatible-git-hooks =
@@ -674,17 +676,6 @@ in
         && !(inputs ? codex-cli-nix)
         && !(inputs ? herdr);
       terminal-browser-version = versions "terminal-browser" home.home.packages == [ "0.6.0" ];
-      plugin-sync-failures-propagate = !(lib.hasInfix "|| true" home.home.activation.herdrPlugins.data);
-      plugin-sync-has-git =
-        lib.hasInfix "-git-" home.home.activation.herdrPlugins.data
-        && lib.hasInfix "/bin:/usr/bin:/bin" home.home.activation.herdrPlugins.data;
-      # The upstream installer downloads a release binary, so the plugin is linked from a build of the pinned source.
-      herdr-plugin-built-from-source =
-        let
-          activation = builtins.unsafeDiscardStringContext home.home.activation.herdrPlugins.data;
-          pluginRoot = builtins.unsafeDiscardStringContext "${herdrReviewrPlugin}/share/herdr-plugin";
-        in
-        lib.hasInfix pluginRoot activation && !(lib.hasInfix "persiyanov/herdr-reviewr" activation);
       czg-pinned-commitlint-config =
         let
           pinned =
@@ -954,17 +945,6 @@ in
 
     # The blacklisted CA bundle fails to build once nixpkgs drops a listed root, which evaluation alone misses.
     ca-certificate-bundle = mbp.environment.etc."ssl/certs/ca-certificates.crt".source;
-
-    # The linked plugin directory must hold the built binary and no download step.
-    herdr-reviewr-plugin-layout = pkgs.runCommand "herdr-reviewr-plugin-layout" { } ''
-      plugin="${herdrReviewrPlugin}/share/herdr-plugin"
-      test -x "$plugin/bin/herdr-reviewr"
-      test -f "$plugin/herdr/pane.sh"
-      grep -q '^id = "persiyanov.reviewr"' "$plugin/herdr-plugin.toml"
-      grep -q '^\[\[panes\]\]' "$plugin/herdr-plugin.toml"
-      ! grep -q '^\[\[build\]\]' "$plugin/herdr-plugin.toml"
-      touch $out
-    '';
 
     # The launchd agent runs bin/atuin-server with these variables: it must exist, read them, bind loopback and refuse registration.
     atuin-server-smoke =

@@ -22,10 +22,6 @@ def test_herdr_uses_a_fixed_dark_catppuccin_theme() -> None:
     assert CONFIG["theme"]["auto_switch"] is False
 
 
-def test_agent_rows_show_semantic_state_text() -> None:
-    assert any("state_text" in row for row in CONFIG["ui"]["sidebar"]["agents"]["rows"])
-
-
 def test_popup_tool_paths_do_not_depend_on_server_path() -> None:
     yazi = shlex.split(command_for("run yazi")["command"])
     assert yazi[0] == "/usr/bin/env"
@@ -78,9 +74,8 @@ def test_terminal_browser_opens_in_a_right_split_from_the_active_pane() -> None:
     ]
 
 
-def test_reviewr_starts_with_branch_changes() -> None:
-    config = tomllib.loads((REPO_ROOT / "herdr/reviewr.toml").read_text())
-    assert config["default_scope"] == "branch"
+def test_no_key_binds_an_unmanaged_plugin_action() -> None:
+    assert [item["command"] for item in CONFIG["keys"]["command"] if item["type"] == "plugin_action"] == []
 
 
 def test_pull_request_merge_uses_the_standard_popup_and_managed_helper() -> None:
