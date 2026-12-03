@@ -176,16 +176,20 @@ function configured_words() {
 # setting, the first word of any other, each marked "P:" when it spells a path (denied even before it
 # exists) and "C:" otherwise (denied only when it is a file now, since most words of an ordinary
 # command are not).
+# Whether every word of the setting $1 is part of a command (a filter, a pager, an editor, a helper, a
+# driver, an external diff, a !-alias), as opposed to a value that only starts with a path.
+function is_command_setting() {
+  case "${1##*.}" in
+    clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy | external | packobjectshook | defaultkeycommand | receivepack | uploadpack | difffilter) return 0 ;;
+  esac
+  [[ "$1" == alias.* || "$1" == core.fsmonitor || "$1" == pager.* ]]
+}
+
 # shellcheck disable=SC2088
 function command_words() {
-  local _every_word=0
-  case "${1##*.}" in
-    clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy | external | packobjectshook | defaultkeycommand | receivepack | uploadpack | difffilter) _every_word=1 ;;
-  esac
-  [[ "$1" != alias.* && "$1" != core.fsmonitor && "$1" != pager.* ]] || _every_word=1
   local -a _words
   read -r -a _words <<<"$2"
-  ((_every_word)) || _words=("${_words[0]:-}")
+  is_command_setting "$1" || _words=("${_words[0]:-}")
   local _word
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
@@ -193,7 +197,7 @@ function command_words() {
     [[ -n "$_word" ]] || continue
     if [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]]; then
       printf 'P:%s\0' "$(expand_tilde "$_word")"
-    elif ((_every_word)); then
+    elif is_command_setting "$1"; then
       printf 'C:%s\0' "$_word"
     fi
   done
