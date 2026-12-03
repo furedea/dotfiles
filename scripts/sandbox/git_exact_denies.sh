@@ -87,8 +87,9 @@ function require_git_inspectable() {
   submodule_pointer_files "$(work_tree_top)" >/dev/null || fail "git could not list the submodules of the repository"
   local _submodule
   while IFS= read -r -d '' _submodule; do
-    git -C "$_submodule" config --list -z >/dev/null ||
+    if ! { git -C "$_submodule" config --list -z --show-origin && git -C "$_submodule" rev-parse --show-toplevel; } >/dev/null; then
       fail "git could not read the configuration of the submodule $_submodule"
+    fi
   done < <(submodule_dirs)
 }
 
