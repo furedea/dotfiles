@@ -78,9 +78,8 @@ function list_head_files() {
 # The enumerations below run in process substitutions, where a failure cannot stop the launch and an
 # empty result would leave their paths writable, so the commands they rely on run here first.
 function require_git_inspectable() {
-  local _git_dir="$1"
+  [[ -n "$1" ]] || return 0
   local _error
-  [[ -n "$_git_dir" ]] || return 0
   _error="$(git rev-parse --show-toplevel 2>&1 >/dev/null)" ||
     fail "git could not find the work tree: $_error"
   git config --list -z >/dev/null || fail "git could not read its configuration"
