@@ -165,6 +165,11 @@ function require_git_inspectable() {
     fail "git could not find the work tree: $_error"
   git config --list -z >/dev/null || fail "git could not read its configuration"
   submodule_pointer_files "$(pwd -P)" >/dev/null || fail "git could not list the submodules of the repository"
+  local _submodule
+  while IFS= read -r -d '' _submodule; do
+    git -C "$_submodule" config --list -z >/dev/null ||
+      fail "git could not read the configuration of the submodule $_submodule"
+  done < <(submodule_dirs)
 }
 
 # The paths a single-* write deny of the policy matches now, NUL-separated (a ~ is the home directory).
@@ -207,29 +212,62 @@ function configured_path() {
   fi
 }
 
-# The resolved path of $2 (relative to the directory $1), when it exists inside the launch directory.
-function resolved_inside_launch_dir() {
+# The resolved path of $2 (relative to the directory $1), when it exists inside one of the write roots
+# $3 and the arguments after it.
+function resolved_inside_roots() {
+  local _base="$1"
   local _path="$2"
-  [[ "$_path" == /* ]] || _path="$1/$_path"
+  shift 2
+  [[ "$_path" == /* ]] || _path="$_base/$_path"
   [[ -e "$_path" ]] || return 1
   _path="$(cd "$(dirname "$_path")" && printf '%s/%s' "$(pwd -P)" "$(basename "$_path")")" || return 1
-  [[ "$_path" == "$(pwd -P)"/* ]] || return 1
-  printf '%s\n' "$_path"
+  local _root
+  for _root in "$@"; do
+    if [[ "$_path" == "$_root"/* ]]; then
+      printf '%s\n' "$_path"
+      return 0
+    fi
+  done
+  return 1
 }
 
-# The files and directories inside the launch directory that the Git configuration makes git run or
-# read: the core.hooksPath directory, the core.fsmonitor command, and any other value whose first
-# word is a path (a pager, a filter, an included config). They are inside the write root, so an agent
-# could rewrite them and have the next unsandboxed git command run its code. NUL-separated.
-function configured_command_paths() {
+# The checked-out submodules under the launch directory, NUL-separated.
+function submodule_dirs() {
+  local _file
+  while IFS= read -r -d '' _file; do
+    [[ ! -f "$_file" ]] || printf '%s\0' "${_file%/.git}"
+  done < <(submodule_pointer_files "$(pwd -P)")
+}
+
+# The paths inside the write roots $2... that the effective Git configuration of the repository at $1
+# makes git run or read, NUL-separated.
+function configured_paths_of_repo() {
+  local _repo="$1"
+  shift
   local _top
-  _top="$(git rev-parse --show-toplevel)"
+  _top="$(git -C "$_repo" rev-parse --show-toplevel)"
   local _entry _word _path
   while IFS= read -r -d '' _entry; do
     _word="$(configured_path "$_entry")" || continue
-    _path="$(resolved_inside_launch_dir "$_top" "$_word")" || continue
+    _path="$(resolved_inside_roots "$_top" "$_word" "$@")" || continue
     printf '%s\0' "$_path"
-  done < <(git config --list -z)
+  done < <(git -C "$_repo" config --list -z)
+}
+
+# The files and directories that the Git configuration of the launch directory's repository and of
+# each checked-out submodule makes git run or read: the core.hooksPath directory, the core.fsmonitor
+# command, and any other value whose first word is a path (a pager, a filter, an included config).
+# Those inside the launch directory or the Git directory $1 are inside a write root, so an agent
+# could rewrite them and have the next unsandboxed git command run its code. NUL-separated.
+function configured_command_paths() {
+  local _launch_dir _repo
+  _launch_dir="$(pwd -P)"
+  local -a _roots=("$_launch_dir")
+  [[ -z "$1" ]] || _roots+=("$1")
+  configured_paths_of_repo "$_launch_dir" "${_roots[@]}"
+  while IFS= read -r -d '' _repo; do
+    configured_paths_of_repo "$_repo" "${_roots[@]}"
+  done < <(submodule_dirs)
 }
 
 # Everything that is denied by its exact path because it exists at launch, NUL-separated.
@@ -240,7 +278,7 @@ function existing_protected_paths() {
   git_pointer_files
   existing_single_star_matches
   [[ -n "$_git_dir" ]] || return 0
-  configured_command_paths
+  configured_command_paths "$_git_dir"
   while IFS= read -r -d '' _meta_dir; do
     for _name in hooks config config.worktree commondir gitdir; do
       printf '%s\0' "$_meta_dir/$_name"
