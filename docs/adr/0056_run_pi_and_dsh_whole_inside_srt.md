@@ -61,7 +61,11 @@ has little internal documentation, so wrapping it whole is the only method used 
     submodule and worktree files under `<launch dir>/**/.git`) but not the exact ones. Both are
     accepted as residual risk. The exact denies are a snapshot of what exists at launch: a
     worktree, submodule, or profile created during the session gets only the glob denies, which do
-    not stop a directory from being renamed aside.
+    not stop a directory from being renamed aside. A repository the agent plants during the session
+    in a new subdirectory (a directory shaped like a bare repository, or a `.git` file with
+    `gitdir: ./planted`) is not matched by any deny either; the owner running an unsandboxed `git`
+    there would run the agent's hooks, and `safe.bareRepository=explicit` closes the bare-repository
+    form. This is accepted residual risk.
 - Files the repository's own Git configuration makes git run sit inside the write roots, so the
     script also denies them by exact path when they lie inside the launch directory or the common
     Git directory. The `core.hooksPath` directory, the `core.fsmonitor` command, and the files of
