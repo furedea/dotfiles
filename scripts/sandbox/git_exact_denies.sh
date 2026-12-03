@@ -165,7 +165,7 @@ function configured_words() {
       ;;
     core.fsmonitor)
       [[ "${_value,,}" != true && "${_value,,}" != false && -n "$_value" ]] || return 0
-      printf 'P:%s\0' "$_value"
+      printf 'P:%s\0' "$(expand_tilde "$_value")"
       ;;
     alias.*) [[ "$_value" == '!'* ]] || return 0 ;;
   esac
@@ -253,6 +253,26 @@ function submodule_dirs() {
   done < <(submodule_pointer_files "$(work_tree_top)")
 }
 
+# Prints, NUL-terminated, what resolved_inside_roots prints for the same arguments; nothing otherwise.
+function print_inside_roots() {
+  local _path
+  _path="$(resolved_inside_roots "$@")" || return 0
+  printf '%s\0' "$_path"
+}
+
+# The files inside the write roots $1... that environment variables make git run (an external diff, an
+# ssh or askpass command, a pager, an editor), read as the words of a command, NUL-separated.
+function env_command_paths() {
+  local _var _word _launch_dir
+  _launch_dir="$(pwd -P)"
+  for _var in GIT_EXTERNAL_DIFF GIT_SSH GIT_SSH_COMMAND GIT_ASKPASS SSH_ASKPASS GIT_PAGER GIT_EDITOR GIT_SEQUENCE_EDITOR GIT_PROXY_COMMAND; do
+    [[ -n "${!_var:-}" ]] || continue
+    while IFS= read -r -d '' _word; do
+      print_inside_roots C "$_launch_dir" "${_word#*:}" "$@"
+    done < <(configured_words "$_launch_dir" $'env.command\n'"${!_var}")
+  done
+}
+
 # The paths inside the write roots $2... that the effective Git configuration of the repository at $1
 # makes git run or read, NUL-separated.
 function configured_paths_of_repo() {
@@ -260,7 +280,7 @@ function configured_paths_of_repo() {
   shift
   local _top
   _top="$(git -C "$_repo" rev-parse --show-toplevel)"
-  local _origin _entry _file_dir _word _path _last_origin=""
+  local _origin _entry _file_dir _word _last_origin=""
   while IFS= read -r -d '' _origin && IFS= read -r -d '' _entry; do
     _file_dir="$_repo"
     if [[ "$_origin" == file:* ]]; then
@@ -270,12 +290,11 @@ function configured_paths_of_repo() {
       # selected by GIT_CONFIG_GLOBAL, an included file), so the agent could add settings to it.
       if [[ "$_origin" != "$_last_origin" ]]; then
         _last_origin="$_origin"
-        resolved_inside_roots C "$_repo" "${_origin#file:}" "$@" | tr '\n' '\0' || true
+        print_inside_roots C "$_repo" "${_origin#file:}" "$@"
       fi
     fi
     while IFS= read -r -d '' _word; do
-      _path="$(resolved_inside_roots "${_word%%:*}" "$_top" "${_word#*:}" "$@")" || continue
-      printf '%s\0' "$_path"
+      print_inside_roots "${_word%%:*}" "$_top" "${_word#*:}" "$@"
     done < <(configured_words "$_file_dir" "$_entry")
   done < <(git -C "$_repo" config --list -z --show-origin)
 }
@@ -290,6 +309,7 @@ function configured_command_paths() {
   local -a _roots=("$_launch_dir")
   [[ -z "$1" ]] || _roots+=("$1")
   configured_paths_of_repo "$_launch_dir" "${_roots[@]}"
+  env_command_paths "${_roots[@]}"
   local _repo
   while IFS= read -r -d '' _repo; do
     configured_paths_of_repo "$_repo" "${_roots[@]}"

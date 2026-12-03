@@ -65,6 +65,8 @@ has little internal documentation, so wrapping it whole is the only method used 
     before they exist, so the agent cannot create them. For the words of a command-valued setting
     (a filter, a pager, an editor, a helper, a driver, a `!`-alias, or any value that starts like
     a path) the existing ones are denied, since the words of an ordinary command are not files.
+    Commands that environment variables select (`GIT_EXTERNAL_DIFF`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`,
+    `GIT_PAGER`, `GIT_EDITOR`, and the like) in the launching shell are read the same way.
     Command-valued settings are read as words, not as a shell would run them: a command that builds
     its script path with a shell expansion (`sh -c '$PWD/payload'`) is not resolved, and stays
     accepted residual risk. A configuration file the agent cannot edit is the premise throughout.

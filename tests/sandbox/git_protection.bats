@@ -2,6 +2,9 @@
 # Executable specifications for how the launcher protects Git metadata: worktrees, submodules, and
 # the paths the Git configuration points to.
 
+# Each test runs in its own subshell, so the variables it exports reach only the launcher it starts.
+# shellcheck disable=SC2030,SC2031
+
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -366,6 +369,44 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/diff-payload") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/pager-payload") != null')" = true ]
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/pack-payload") != null')" = true ]
+}
+
+@test "a config file with a newline in its name that GIT_CONFIG_GLOBAL selects is denied whole" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  local -r _file=$'global\nconfig'
+  git init --quiet "$_repo"
+  printf '[user]\n\tname = someone\n' >|"$_repo/$_file"
+  export GIT_CONFIG_GLOBAL="$_repo/$_file"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  jq -e --arg path "$_repo/$_file" '.filesystem.denyWrite | index($path) != null' "$FAKE_LOG_DIR/settings.json"
+}
+
+# The tilde is literal on purpose: git expands it in a pathname value.
+# shellcheck disable=SC2088
+@test "a core.fsmonitor path written with ~/ is expanded before it is denied" {
+  local -r _repo="$HOME/repo"
+  git init --quiet "$_repo"
+  git -C "$_repo" config core.fsmonitor "~/repo/.fsmonitor"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$(physical_path "$HOME")"'/repo/.fsmonitor") != null')" = true ]
+}
+
+@test "a script that an environment variable makes git run is denied by path" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  : >|"$_repo/payload"
+  export GIT_EXTERNAL_DIFF="sh $_repo/payload"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/payload") != null')" = true ]
 }
 
 @test "a configured path outside the launch directory is not denied" {
