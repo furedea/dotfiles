@@ -155,7 +155,6 @@ function configured_words() {
   local _key="${2%%$'\n'*}"
   local _value="${2#*$'\n'}"
   local _name="${_key,,}"
-  local _every_word=0
   case "$_name" in
     core.hookspath | include.path | includeif.*.path)
       [[ -n "$_value" ]] || return 0
@@ -170,6 +169,7 @@ function configured_words() {
       ;;
     alias.*) [[ "$_value" == '!'* ]] || return 0 ;;
   esac
+  local _every_word=0
   case "${_name##*.}" in
     clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy | external | packobjectshook | defaultkeycommand | receivepack | uploadpack | difffilter) _every_word=1 ;;
   esac
