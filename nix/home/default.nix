@@ -243,8 +243,10 @@ let
     exec -a codex ${codexPackage}/bin/codex "$@"
   '';
   # agy is closed source; only its acp subcommand (T3 Code's entry point) accepts --disable_telemetry.
+  # The script also restores the user's permissions and hooks in the profile T3 Code passes to acp.
   telemetryFreeAntigravity = pkgs.writeShellScriptBin "agy" ''
     AGY_BIN=${antigravityCliPackage}/bin/agy
+    JQ_BIN=${lib.getExe pkgs.jq}
     ${builtins.readFile ../../scripts/agy/run_agy.sh}
   '';
   herdrReviewrPlugin = unstable.callPackage ../packages/herdr_reviewr_plugin.nix { };
