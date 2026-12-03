@@ -170,6 +170,19 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/update-payload") != null')" = true ]
 }
 
+@test "a quote character that is part of a command path is kept" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  mkdir "$_repo/pay'load"
+  : >|"$_repo/pay'load/run.sh"
+  git -C "$_repo" config filter.evil.clean "sh \"./pay'load/run.sh\""
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  jq -e --arg path "$_repo/pay'load/run.sh" '.filesystem.denyWrite | index($path) != null' "$FAKE_LOG_DIR/settings.json"
+}
+
 @test "a boolean core.fsmonitor names no path" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

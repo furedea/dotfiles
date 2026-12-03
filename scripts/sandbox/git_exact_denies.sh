@@ -207,7 +207,6 @@ function command_words() {
   is_command_setting "$1" "$2" || _words=("${_words[0]:-}")
   local _word _index=0
   for _word in "${_words[@]}"; do
-    _word="${_word//[\'\"]/}"
     _word="${_word#!}"
     if [[ -n "$_word" ]]; then
       emit_command_word "$1" "$_word" "$_index" "$2"
