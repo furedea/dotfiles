@@ -501,6 +501,8 @@ in
         && lib.hasInfix (builtins.readFile ../scripts/agy/run_agy.sh) antigravityWrapperText
         && lib.hasInfix "set -- acp --disable_telemetry" antigravityWrapperText
         && !(builtins.elem "antigravity-cli" homeNames);
+      # The acp profile restore merges settings with the pinned jq, not whatever jq is on PATH.
+      antigravity-wrapper-pins-jq = lib.hasInfix "JQ_BIN=${builtins.unsafeDiscardStringContext (lib.getExe pkgs.jq)}\n" antigravityWrapperText;
       claude-feedback-disabled =
         (claudeEnv.DISABLE_FEEDBACK_COMMAND or null) == "1"
         && (claudeEnv.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY or null) == "1"
