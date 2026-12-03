@@ -64,7 +64,8 @@ function require_narrow_launch_dir() {
 }
 
 # A launch directory that is, lies inside, or holds a protected path would make that path writable
-# even though only the paths in the lists below are denied: ~/.ssh would take authorized_keys,
+# even though it is only denied for reads, or the denies below are all there is. The protected paths are the
+# required lists and every non-pattern read or write deny of the policy: ~/.ssh would take authorized_keys,
 # ~/.config the gh login and the global Git hooks, ~/Library/LaunchAgents a login item.
 function require_unprotected_launch_dir() {
   local _dir="${1%/}/"
@@ -78,7 +79,10 @@ function require_unprotected_launch_dir() {
     [[ "$_protected" != "~/"* ]] || _protected="$_home/${_protected#"~/"}"
     [[ "$_dir" != "${_protected%/}/"* && "${_protected%/}/" != "$_dir"* ]] ||
       fail "refusing to run in ${_dir%/}, which is, holds, or lies inside the protected path $_protected"
-  done < <(jq -r '.[]' <<<"$REQUIRED_DENY_READ$REQUIRED_DENY_WRITE$PROTECTED_LAUNCH_DIRS")
+  done < <(
+    jq -r '.[]' <<<"$REQUIRED_DENY_READ$REQUIRED_DENY_WRITE$PROTECTED_LAUNCH_DIRS"
+    jq -r '.filesystem | (.denyRead + .denyWrite)[] | strings' "$POLICY"
+  )
 }
 
 # Empty outside a repository. In a linked worktree this is the primary checkout's .git, where
@@ -235,6 +239,8 @@ function main() {
   require_plain_path "the launch directory" "$_launch_dir"
   local _git_dir
   _git_dir="$(git_common_dir)"
+  # Compared with the launch directory by name, so the symbolic links of the Git directory are resolved too.
+  [[ -z "$_git_dir" ]] || _git_dir="$(cd "$_git_dir" && pwd -P)"
   require_plain_path "the Git directory" "$_git_dir"
   require_git_inspectable "$_git_dir"
   local _exact_denies

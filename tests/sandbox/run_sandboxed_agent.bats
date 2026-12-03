@@ -199,6 +199,19 @@ setup() {
   done
 }
 
+@test "a launch directory that the policy itself read-denies stops the launch" {
+  mkdir -p "$HOME/.aws/sub"
+  jq '.filesystem.denyRead += ["~/.aws"]' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_launcher_in "$HOME/.aws"
+  assert_not_started
+  [[ "$stderr" == *"protected path"* ]]
+
+  run_launcher_in "$HOME/.aws/sub"
+  assert_not_started
+}
+
 @test "a launch directory beside the protected paths is accepted" {
   mkdir -p "$HOME/.config/other" "$HOME/.local/share"
 
