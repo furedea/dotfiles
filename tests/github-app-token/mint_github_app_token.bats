@@ -5,17 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   load test-helper/setup
-  SCRIPT="$REPO_ROOT/scripts/github-app-token/mint_github_app_token.sh"
-  KEY="$BATS_TEST_TMPDIR/app.pem"
-  CONFIG_DIR="$BATS_TEST_TMPDIR/gh"
-  export FAKE_LOG_DIR="$BATS_TEST_TMPDIR/requests"
-  mkdir -p "$FAKE_LOG_DIR"
-  generate_app_key "$KEY"
-  install_fake_curl "$BATS_TEST_TMPDIR/bin"
-  # MINT_TOOLS_PATH lets a Nix check run the script with only the tools it is packaged with.
-  export TOOLS_PATH="$BATS_TEST_TMPDIR/bin:${MINT_TOOLS_PATH:-$PATH}"
-  export FAKE_CONFIG_DIR="$CONFIG_DIR"
-  PERMISSIONS=(contents=write issues=write)
+  setup_minting
 }
 
 function write_hosts() {
@@ -35,10 +25,6 @@ function write_two_runs_of_hosts() {
 
 function run_minting_token() {
   FAKE_TOKEN_RESPONSE="{\"token\":\"$1\"}" "$SCRIPT" 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
-}
-
-function revoke_requests() {
-  grep -lxF DELETE "$FAKE_LOG_DIR"/argv.* 2>/dev/null || true
 }
 
 function data_of_request() {
@@ -287,4 +273,38 @@ YAML
 
   [ "$status" -eq 1 ]
   [[ "$stderr" == *"Usage:"* ]]
+}
+
+# ============================================================
+# Options
+# ============================================================
+
+@test "an explicit gh format writes hosts.yml as the default does" {
+  "$SCRIPT" --format gh 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
+
+  grep -qF "oauth_token: fake-installation-token" "$CONFIG_DIR/hosts.yml"
+  [ ! -e "$CONFIG_DIR/token" ]
+}
+
+@test "an unknown format fails with usage before any request" {
+  run --separate-stderr "$SCRIPT" --format yaml 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
+
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"Usage:"* ]]
+  [ ! -e "$FAKE_LOG_DIR/argv.1" ]
+}
+
+@test "a format option without a value fails with usage" {
+  run --separate-stderr "$SCRIPT" --format
+
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"Usage:"* ]]
+}
+
+@test "an unknown option fails with usage before any request" {
+  run --separate-stderr "$SCRIPT" --scope all 12345 "$KEY" "$CONFIG_DIR" "${PERMISSIONS[@]}"
+
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"Usage:"* ]]
+  [ ! -e "$FAKE_LOG_DIR/argv.1" ]
 }
