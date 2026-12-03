@@ -350,6 +350,24 @@ setup() {
   [ "$(expand_tilde "plain/path")" = "plain/path" ]
 }
 
+@test "the script of an external diff, a pager alias, and a pack hook is denied by path" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  : >|"$_repo/diff-payload"
+  : >|"$_repo/pager-payload"
+  : >|"$_repo/pack-payload"
+  git -C "$_repo" config diff.external "sh diff-payload"
+  git -C "$_repo" config pager.log "sh pager-payload"
+  git -C "$_repo" config uploadpack.packObjectsHook "sh pack-payload"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/diff-payload") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/pager-payload") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/pack-payload") != null')" = true ]
+}
+
 @test "a configured path outside the launch directory is not denied" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

@@ -171,9 +171,9 @@ function configured_words() {
     alias.*) [[ "$_value" == '!'* ]] || return 0 ;;
   esac
   case "${_name##*.}" in
-    clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy) _every_word=1 ;;
+    clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy | external | packobjectshook | defaultkeycommand | receivepack | uploadpack | difffilter) _every_word=1 ;;
   esac
-  [[ "$_name" != alias.* && "$_name" != core.fsmonitor ]] || _every_word=1
+  [[ "$_name" != alias.* && "$_name" != core.fsmonitor && "$_name" != pager.* ]] || _every_word=1
   local -a _words
   read -r -a _words <<<"$_value"
   ((_every_word)) || _words=("${_words[0]:-}")
@@ -181,10 +181,7 @@ function configured_words() {
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
     _word="${_word#!}"
-    case "$_name" in
-      core.fsmonitor | alias.* | *.clean | *.smudge | *.process | *.command | *.textconv | *.driver | *.helper | *.program | *.pager | *.editor | *.sshcommand | *.cmd | *.askpass | *.gitproxy) ;;
-      *) [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]] || continue ;;
-    esac
+    ((_every_word)) || [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]] || continue
     [[ -n "$_word" ]] || continue
     _word="$(expand_tilde "$_word")"
     printf 'C:%s\0' "$_word"

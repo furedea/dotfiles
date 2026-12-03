@@ -65,6 +65,9 @@ has little internal documentation, so wrapping it whole is the only method used 
     before they exist, so the agent cannot create them. For the words of a command-valued setting
     (a filter, a pager, an editor, a helper, a driver, a `!`-alias, or any value that starts like
     a path) the existing ones are denied, since the words of an ordinary command are not files.
+    Command-valued settings are read as words, not as a shell would run them: a command that builds
+    its script path with a shell expansion (`sh -c '$PWD/payload'`) is not resolved, and stays
+    accepted residual risk. A configuration file the agent cannot edit is the premise throughout.
     The configuration of the repository and of each checked-out submodule is read, starting from the
     top of the work tree, and a configuration file that lies inside a write root (one selected by
     `GIT_CONFIG_GLOBAL`, an included file) is denied itself. A script or
