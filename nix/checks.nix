@@ -136,6 +136,89 @@ let
   t3ServicePath = lib.splitString ":" t3Service.EnvironmentVariables.PATH;
   t3ServiceState = "${mbpHome.home.homeDirectory}/.t3";
   claudePackage = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-code;
+  unstablePackages = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  sandboxedAgent = import ./sandboxed_agent.nix {
+    inherit lib pkgs;
+    agentConfig = inputs.agent-config;
+    srtPackage = unstablePackages.sandbox-runtime;
+  };
+  sandboxedAgentNames = builtins.attrNames sandboxedAgent.agents;
+  sandboxedLaunchers = builtins.filter (
+    package: (package ? text) && builtins.elem (package.name or "") sandboxedAgentNames
+  ) home.home.packages;
+  sandboxedLauncherText =
+    name:
+    lib.concatMapStrings (package: package.text) (
+      builtins.filter (package: package.name == name) sandboxedLaunchers
+    );
+  # What agent-config declares for every provider that has an OS sandbox; pi and dsh must not drift from it.
+  declaredSandbox =
+    (builtins.fromJSON (builtins.readFile "${inputs.agent-config}/agents/claude/settings.json"))
+    .sandbox;
+  # Written out here on purpose: the module's own list would make the check agree with itself.
+  expectedModelApiHosts = [
+    "api.anthropic.com"
+    "api.deepseek.com"
+    "api.openai.com"
+    "auth.openai.com"
+    "chatgpt.com"
+    "generativelanguage.googleapis.com"
+  ];
+  sandboxedAgentPolicyContracts =
+    name:
+    let
+      policy = sandboxedAgent.policyFor name;
+      agent = sandboxedAgent.agents.${name};
+      inherit (policy) filesystem network;
+      includes = expected: actual: builtins.all (entry: builtins.elem entry actual) expected;
+      stateDirPrefix = "${agent.stateDir}/";
+    in
+    {
+      "${name}-sandbox-reads-follow-agent-config" =
+        includes declaredSandbox.filesystem.denyRead filesystem.denyRead;
+      "${name}-sandbox-writes-follow-agent-config" =
+        includes declaredSandbox.filesystem.allowWrite filesystem.allowWrite
+        && includes declaredSandbox.filesystem.denyWrite filesystem.denyWrite;
+      # Reaching only the Claude hosts and the model APIs: nothing else may enter the list.
+      "${name}-sandbox-network-is-claude-hosts-plus-model-apis" =
+        lib.sort lib.lessThan network.allowedDomains == lib.sort lib.lessThan (
+          lib.unique (declaredSandbox.network.allowedDomains ++ expectedModelApiHosts)
+        )
+        && network.deniedDomains == [ ]
+        # Written out here, like the hosts: agent-config widening its sockets must not widen pi and dsh unseen.
+        && network.allowUnixSockets == [ "/nix/var/nix/daemon-socket/socket" ]
+        && network.allowLocalBinding == declaredSandbox.network.allowLocalBinding;
+      "${name}-sandbox-denies-agent-credentials" = includes [
+        "~/.ssh"
+        "~/.config/gh"
+        "~/.config/agent-harness/gh"
+      ] filesystem.denyRead;
+      "${name}-sandbox-protects-git-and-hook-state" = includes [
+        "~/**/.git/config"
+        "~/**/.git/hooks"
+        "~/**/.git/worktrees/*/config.worktree"
+        "~/.local/state/agent-harness/audit"
+        "~/.local/state/agent-harness/model-rules"
+        "~/.local/state/agent-harness/trusted-owners"
+        "~/.local/state/agent-harness/verification"
+      ] filesystem.denyWrite;
+      # The agent writes its own state, but not what agent-harness deploys into it (its hook manifest and bridge).
+      "${name}-sandbox-state-writable-except-deployed-files" =
+        builtins.elem agent.stateDir filesystem.allowWrite
+        && agent.managedPaths != [ ]
+        && builtins.all (
+          path: lib.hasPrefix stateDirPrefix path && builtins.elem path filesystem.denyWrite
+        ) agent.managedPaths
+        && !(builtins.elem agent.stateDir filesystem.denyWrite);
+      "${name}-sandbox-has-no-broad-write-root" =
+        !(builtins.any (root: builtins.elem root filesystem.allowWrite) [
+          "/"
+          "~"
+          "~/"
+          "."
+        ])
+        && !(policy.filesystem ? disabled);
+    };
   lsp = home.launchd.agents.lspmux;
   lspSettings =
     builtins.fromTOML
@@ -395,6 +478,12 @@ let
 in
 {
   evaluation = {
+    sandboxed-agent-policy = check "sandboxed-agent-policy" (
+      lib.foldl' (
+        contracts: name: contracts // sandboxedAgentPolicyContracts name
+      ) { } sandboxedAgentNames
+    );
+
     home-configuration = check "home-configuration" {
       # The composed settings are what the harness renders into settings.json and config.toml.
       agent-claude-env-managed-paths =
@@ -935,6 +1024,45 @@ in
 
     # A broken module option in any host fails here, long before a switch builds it.
     system-configurations = check "system-configurations" {
+      # pi and dsh run only through the launchers: no unsandboxed binary of either reaches PATH.
+      sandboxed-agents-launch-through-srt =
+        builtins.sort builtins.lessThan (map (package: package.name) sandboxedLaunchers) == [
+          "dsh"
+          "pi"
+        ]
+        # A raw pi or dsh package (no launcher script text) would shadow or collide with its launcher.
+        &&
+          builtins.filter (
+            package:
+            builtins.elem (package.pname or package.name or "") (sandboxedAgentNames ++ [ "pi-coding-agent" ])
+            && !(package ? text)
+          ) home.home.packages == [ ]
+        && builtins.all (
+          name:
+          let
+            text = sandboxedLauncherText name;
+          in
+          lib.hasInfix "SANDBOX_AGENT_NAME=${name}\n" text
+          && lib.hasInfix "SANDBOX_SRT_BIN=${builtins.unsafeDiscardStringContext (lib.getExe unstablePackages.sandbox-runtime)}\n" text
+          && lib.hasInfix "SANDBOX_POLICY=${builtins.unsafeDiscardStringContext "${sandboxedAgent.policyFileFor name}"}\n" text
+          && lib.hasInfix (builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh) text
+          && lib.hasInfix "SANDBOX_LIBRARY_DIR=${builtins.unsafeDiscardStringContext "${../scripts/sandbox}"}\n" text
+        ) sandboxedAgentNames;
+      sandboxed-agent-binaries =
+        lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${unstablePackages.pi-coding-agent}/bin/pi"}\n" (
+          sandboxedLauncherText "pi"
+        )
+        && lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.dsh}/bin/dsh"}\n" (
+          sandboxedLauncherText "dsh"
+        );
+      # Claude's sandbox section is the declaration pi and dsh read; an overlay on it would split the two.
+      sandbox-declaration-not-overlaid = composedAgentSettings.claude.sandbox == declaredSandbox;
+      # The launcher is written against this srt: argument quoting after "--", settings read from /dev/fd/N,
+      # and the deny semantics, which only tests/sandbox/enforcement.bats (macOS, not in CI) exercises. A
+      # newer srt fails here until that file has been run on a Mac and this version is raised. It is the
+      # version the launcher was written against, not one that has been run on a Mac yet.
+      sandbox-runtime-pinned-to-the-reviewed-version =
+        unstablePackages.sandbox-runtime.version == "0.0.83";
       mbp-system-evaluates = evaluatesToDerivation mbp;
       mba-system-evaluates = evaluatesToDerivation mba;
     };
@@ -1002,6 +1130,33 @@ in
         }
         ''
           bats "$src/tests/github-app-token"
+          touch $out
+        '';
+
+    # The launcher's Bats specification, plus the policies the Nix module declares, which it must accept
+    # with every protection it requires. srt is faked: enforcement itself needs an unsandboxed macOS.
+    sandboxed-agent-launcher =
+      pkgs.runCommand "sandboxed-agent-launcher"
+        {
+          nativeBuildInputs = [
+            pkgs.bats
+            pkgs.git
+            pkgs.jq
+          ];
+          src = lib.fileset.toSource {
+            root = ../.;
+            fileset = lib.fileset.unions [
+              ../scripts/sandbox
+              ../tests/sandbox
+            ];
+          };
+          # The launcher runs with exactly the tools it ships; the Bats run must not reach for others.
+          SANDBOX_TEST_TOOLS_PATH = lib.makeBinPath sandboxedAgent.tools;
+          DECLARED_POLICY_PI = sandboxedAgent.policyFileFor "pi";
+          DECLARED_POLICY_DSH = sandboxedAgent.policyFileFor "dsh";
+        }
+        ''
+          bats --filter-tags '!macos' --print-output-on-failure "$src/tests/sandbox"
           touch $out
         '';
 
