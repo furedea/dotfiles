@@ -40,4 +40,5 @@ agents that no longer run there.
 - Good, because Codex runs as the signed release without a wrapper, so it keeps its own
     notifications.
 - Bad, because the Herdr sidebar no longer shows agent state, and the reviewr diff pane is gone.
-- Cleaning a host is manual: `herdr plugin remove persiyanov.reviewr`.
+- Cleaning a host is manual: `herdr plugin unlink persiyanov.reviewr`, since the plugin was
+    linked rather than installed.
