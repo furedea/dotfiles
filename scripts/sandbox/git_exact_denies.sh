@@ -121,7 +121,6 @@ function existing_single_star_matches() {
 # leading ~/ is expanded: git does it for a path value itself, so the literal tilde is meant.
 # shellcheck disable=SC2088
 function configured_words() {
-  local _file_dir="$1"
   local _key="${2%%$'\n'*}"
   local _value="${2#*$'\n'}"
   local _name="${_key,,}"
@@ -131,7 +130,7 @@ function configured_words() {
     core.hookspath | include.path | includeif.*.path)
       [[ -n "$_value" ]] || return 0
       [[ "$_value" != "~/"* ]] || _value="$(cd "$HOME" && pwd -P)/${_value#"~/"}"
-      [[ "$_name" == core.hookspath || "$_value" == /* ]] || _value="$_file_dir/$_value"
+      [[ "$_name" == core.hookspath || "$_value" == /* ]] || _value="$1/$_value"
       printf 'P:%s\0' "$_value"
       return 0
       ;;
