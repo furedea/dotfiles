@@ -1062,10 +1062,11 @@ in
         );
       # Claude's sandbox section is the declaration pi and dsh read; an overlay on it would split the two.
       sandbox-declaration-not-overlaid = composedAgentSettings.claude.sandbox == declaredSandbox;
-      # The launcher rests on behaviour of this srt that only tests/sandbox/enforcement.bats (macOS, not in
-      # CI) exercises: argument quoting after "--", settings read from /dev/fd/N, and the deny semantics.
-      # A newer srt fails here until that file has been run on a Mac and this version is raised.
-      sandbox-runtime-pinned-to-the-verified-version =
+      # The launcher is written against this srt: argument quoting after "--", settings read from /dev/fd/N,
+      # and the deny semantics, which only tests/sandbox/enforcement.bats (macOS, not in CI) exercises. A
+      # newer srt fails here until that file has been run on a Mac and this version is raised. It is the
+      # version the launcher was written against, not one that has been run on a Mac yet.
+      sandbox-runtime-pinned-to-the-reviewed-version =
         unstablePackages.sandbox-runtime.version == "0.0.83";
       mbp-system-evaluates = evaluatesToDerivation mbp;
       mba-system-evaluates = evaluatesToDerivation mba;

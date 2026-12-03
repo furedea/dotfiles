@@ -116,11 +116,11 @@ function existing_single_star_matches() {
 }
 
 # The home directory of the user $1 (the current one when empty). Fails for a name that is not a plain
-# account name or names nobody; only a checked name reaches the shell.
+# account name (it must start with a letter, digit, or underscore, so ~- and ~+ stay as written) or names nobody; only a checked name reaches the shell.
 function user_home() {
   if [[ -z "$1" ]]; then
     (cd "$HOME" && pwd -P)
-  elif [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  elif [[ "$1" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]]; then
     local _home
     _home="$(eval "printf '%s' ~$1")"
     [[ "$_home" != '~'* ]] && printf '%s\n' "$_home"
