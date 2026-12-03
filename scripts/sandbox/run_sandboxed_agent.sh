@@ -239,9 +239,10 @@ function configured_words() {
 
 # The absolute path $1 with ., .. and // resolved by name, whether or not it exists.
 function lexical_path() {
-  local -a _parts _kept=()
-  local _part
+  local -a _parts
   IFS=/ read -r -a _parts <<<"$1"
+  local -a _kept=()
+  local _part
   for _part in "${_parts[@]}"; do
     case "$_part" in
       "" | .) ;;
