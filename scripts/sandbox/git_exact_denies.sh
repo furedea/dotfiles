@@ -124,8 +124,7 @@ function configured_words() {
   local _key="${2%%$'\n'*}"
   local _value="${2#*$'\n'}"
   local _name="${_key,,}"
-  local -a _words
-  read -r -a _words <<<"$_value"
+  local _every_word=0
   case "$_name" in
     core.hookspath | include.path | includeif.*.path)
       [[ -n "$_value" ]] || return 0
@@ -139,13 +138,14 @@ function configured_words() {
       printf 'P:%s\0' "$_value"
       ;;
     alias.*) [[ "$_value" == '!'* ]] || return 0 ;;
-    *)
-      case "${_name##*.}" in
-        clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy) ;;
-        *) _words=("${_words[0]:-}") ;;
-      esac
-      ;;
   esac
+  case "${_name##*.}" in
+    clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy) _every_word=1 ;;
+  esac
+  [[ "$_name" != alias.* && "$_name" != core.fsmonitor ]] || _every_word=1
+  local -a _words
+  read -r -a _words <<<"$_value"
+  ((_every_word)) || _words=("${_words[0]:-}")
   local _word
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
