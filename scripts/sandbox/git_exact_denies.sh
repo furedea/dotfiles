@@ -127,7 +127,6 @@ function configured_words() {
   local _name="${_key,,}"
   local -a _words
   read -r -a _words <<<"$_value"
-  local _word
   case "$_name" in
     core.hookspath | include.path | includeif.*.path)
       [[ -n "$_value" ]] || return 0
@@ -148,6 +147,7 @@ function configured_words() {
       esac
       ;;
   esac
+  local _word
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
     _word="${_word#!}"
@@ -174,8 +174,7 @@ function lexical_path() {
       *) _kept+=("$_part") ;;
     esac
   done
-  local IFS=/
-  printf '/%s\n' "${_kept[*]}"
+  (IFS=/ && printf '/%s\n' "${_kept[*]}")
 }
 
 # The path $1 with the symbolic links of its deepest existing part resolved, whether or not it exists.
