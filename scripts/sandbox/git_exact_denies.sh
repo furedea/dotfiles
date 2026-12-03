@@ -112,13 +112,41 @@ function existing_single_star_matches() {
   shopt -u nullglob
 }
 
+# The word $1 with a leading ~ or ~user expanded the way git expands a path value; any other word,
+# and a ~user that does not name a user, is returned as it is.
+# shellcheck disable=SC2088
+function expand_tilde() {
+  local _word="$1"
+  [[ "$_word" == '~'* ]] || {
+    printf '%s\n' "$_word"
+    return 0
+  }
+  local _user="${_word%%/*}"
+  _user="${_user#\~}"
+  local _rest="${_word#\~"$_user"}"
+  local _home
+  if [[ -z "$_user" ]]; then
+    _home="$(cd "$HOME" && pwd -P)"
+  elif [[ "$_user" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    _home="$(eval "printf '%s' ~$_user")"
+    [[ "$_home" != '~'* ]] || {
+      printf '%s\n' "$_word"
+      return 0
+    }
+  else
+    printf '%s\n' "$_word"
+    return 0
+  fi
+  printf '%s%s\n' "$_home" "$_rest"
+}
+
 # The words of a git configuration entry ("key\nvalue", read from the configuration file in directory
 # $1) that may name a file git runs or reads, one per line. A word is marked "P:" when it is a path
 # value, which is denied even before it exists (core.hooksPath, core.fsmonitor, include.path, whose
 # relative paths git resolves against the file that holds them), or "C:" when it is a word of a
 # command (a filter, a pager, an editor, a helper, a driver, a !-alias, or any value that starts like
 # a path), which is denied when it exists, since the words of an ordinary command are not files. A
-# leading ~/ is expanded: git does it for a path value itself, so the literal tilde is meant.
+# leading ~ or ~user is expanded: git does it for a path value itself, so the literal tilde is meant.
 # shellcheck disable=SC2088
 function configured_words() {
   local _key="${2%%$'\n'*}"
@@ -128,7 +156,7 @@ function configured_words() {
   case "$_name" in
     core.hookspath | include.path | includeif.*.path)
       [[ -n "$_value" ]] || return 0
-      [[ "$_value" != "~/"* ]] || _value="$(cd "$HOME" && pwd -P)/${_value#"~/"}"
+      _value="$(expand_tilde "$_value")"
       [[ "$_name" == core.hookspath || "$_value" == /* ]] || _value="$1/$_value"
       printf 'P:%s\0' "$_value"
       return 0
@@ -152,10 +180,10 @@ function configured_words() {
     _word="${_word#!}"
     case "$_name" in
       core.fsmonitor | alias.* | *.clean | *.smudge | *.process | *.command | *.textconv | *.driver | *.helper | *.program | *.pager | *.editor | *.sshcommand | *.cmd | *.askpass | *.gitproxy) ;;
-      *) [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == "~/"* ]] || continue ;;
+      *) [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == '~'* ]] || continue ;;
     esac
     [[ -n "$_word" ]] || continue
-    [[ "$_word" != "~/"* ]] || _word="$(cd "$HOME" && pwd -P)/${_word#"~/"}"
+    _word="$(expand_tilde "$_word")"
     printf 'C:%s\0' "$_word"
   done
 }

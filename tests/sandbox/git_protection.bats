@@ -336,6 +336,20 @@ setup() {
   jq -e --arg path "$_repo/$_dir" '.filesystem.denyWrite | index($path) != null' "$FAKE_LOG_DIR/settings.json"
 }
 
+# The tildes are literal on purpose: the function under test expands them.
+# shellcheck disable=SC2088
+@test "a ~user path value is expanded to that user's home directory" {
+  # shellcheck source=../../scripts/sandbox/git_exact_denies.sh
+  source "$REPO_ROOT/scripts/sandbox/git_exact_denies.sh"
+  local -r _name="$(id -un)"
+  local -r _home="$(eval "printf '%s' ~$_name")"
+
+  [ "$(expand_tilde "~$_name/repo/.githooks")" = "$_home/repo/.githooks" ]
+  [ "$(expand_tilde "~/repo")" = "$(physical_path "$HOME")/repo" ]
+  [ "$(expand_tilde "~nonexistent-user-xyz/repo")" = "~nonexistent-user-xyz/repo" ]
+  [ "$(expand_tilde "plain/path")" = "plain/path" ]
+}
+
 @test "a configured path outside the launch directory is not denied" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"
