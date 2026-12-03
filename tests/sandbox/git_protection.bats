@@ -217,6 +217,58 @@ setup() {
   [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/helper.py") != null')" = true ]
 }
 
+@test "a configured hooks directory with a space in its name is denied whole" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  mkdir "$_repo/hooks dir"
+  git -C "$_repo" config core.hooksPath "hooks dir"
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/hooks dir") != null')" = true ]
+}
+
+@test "a configured hook path is denied before it exists, so the agent cannot create it" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  git -C "$_repo" config core.hooksPath .githooks
+  git -C "$_repo" config core.fsmonitor ./.fsmonitor
+  git -C "$_repo" config core.pager ./missing-pager
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/.githooks") != null')" = true ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/.fsmonitor") != null')" = true ]
+  # A command word names a file only when it exists, so a missing one is not denied.
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/missing-pager") != null')" = false ]
+}
+
+# false, not true: a true value would make every git command start a background fsmonitor daemon.
+@test "a boolean core.fsmonitor names no path" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  git -C "$_repo" config core.fsmonitor false
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/false") != null')" = false ]
+}
+
+@test "an included config is resolved against the file that includes it" {
+  local -r _repo="$PHYSICAL_TMPDIR/configured"
+  git init --quiet "$_repo"
+  : >|"$_repo/inc"
+  git -C "$_repo" config include.path ../inc
+
+  run_launcher_in "$_repo"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.denyWrite | index("'"$_repo"'/inc") != null')" = true ]
+}
+
 @test "a configured path outside the launch directory is not denied" {
   local -r _repo="$PHYSICAL_TMPDIR/configured"
   git init --quiet "$_repo"

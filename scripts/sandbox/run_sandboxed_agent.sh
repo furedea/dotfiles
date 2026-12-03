@@ -127,9 +127,8 @@ function json_array_of_paths() {
   jq -Rs 'split("\u0000") | map(select(. != ""))'
 }
 
-# srt blocks renaming the leaf a deny names and the static directories above a pattern, but not a
-# directory that a * or ** matched. Renaming one aside and moving a planted copy into its place would
-# replace the protected file, so every directory that exists now gets exact denies instead.
+# srt blocks renaming the leaf a deny names, not a directory that a * or ** matched: one renamed aside
+# and replaced by a planted copy would replace the protected file, so existing ones get exact denies.
 #
 # The git directories of worktrees and submodules under $1, from the HEAD files $2 found there
 # (\001-separated): a directory with a HEAD that has an objects directory (a module) or a commondir
@@ -147,16 +146,13 @@ function git_metadata_dirs() {
   done
 }
 
-# Nothing is pruned: a submodule may be named objects, refs, logs, or lfs, as a directory of any
-# name may be found under modules/, and the HEAD files of such a directory must still be listed.
+# Nothing is pruned: a submodule may be named objects, refs, logs, or lfs.
 function list_head_files() {
   find "$1" -type f -name HEAD -print0
 }
 
-# The enumerations below run in process substitutions, where a failure cannot stop the launch, and an
-# empty result would leave their paths writable. So the commands they rely on are run here first, in
-# the launcher itself, and any failure (an unreadable index, a bare repository, an unreadable git
-# directory) stops the launch.
+# The enumerations below run in process substitutions, where a failure cannot stop the launch and an
+# empty result would leave their paths writable, so the commands they rely on run here first.
 function require_git_inspectable() {
   local _git_dir="$1"
   local _error
@@ -192,22 +188,35 @@ function existing_single_star_matches() {
   shopt -u nullglob
 }
 
-# The words of a git configuration entry ("key\nvalue") that may name a file git runs or reads, one per
-# line, with a leading ~/ expanded. For core.hooksPath, core.fsmonitor, and include.path that is the
-# value; for a command-valued setting (a filter, a pager, an editor, a helper, a driver, or a
-# !-prefixed alias) every word, since an interpreter takes the script as an argument (sh .git/payload);
-# for anything else the first word, when it starts like a path. Git expands a leading ~/ in a path
-# value itself, so the literal tilde is meant.
+# The words of a git configuration entry ("key\nvalue", read from the configuration file in directory
+# $1) that may name a file git runs or reads, one per line. A word is marked "P:" when it is a path
+# value, which is denied even before it exists (core.hooksPath, core.fsmonitor, include.path, whose
+# relative paths git resolves against the file that holds them), or "C:" when it is a word of a
+# command (a filter, a pager, an editor, a helper, a driver, a !-alias, or any value that starts like
+# a path), which is denied when it exists, since the words of an ordinary command are not files. A
+# leading ~/ is expanded: git does it for a path value itself, so the literal tilde is meant.
 # shellcheck disable=SC2088
 function configured_words() {
-  local _key="${1%%$'\n'*}"
-  local _value="${1#*$'\n'}"
+  local _file_dir="$1"
+  local _key="${2%%$'\n'*}"
+  local _value="${2#*$'\n'}"
   local _name="${_key,,}"
   local -a _words
   read -r -a _words <<<"$_value"
+  local _word
   case "$_name" in
-    core.hookspath | core.fsmonitor | include.path | includeif.*.path) _words=("${_words[0]:-}") ;;
-    alias.*) [[ "$_value" == '!'* ]] || _words=() ;;
+    core.hookspath | include.path | includeif.*.path)
+      [[ -n "$_value" ]] || return 0
+      [[ "$_value" != "~/"* ]] || _value="$(cd "$HOME" && pwd -P)/${_value#"~/"}"
+      [[ "$_name" == core.hookspath || "$_value" == /* ]] || _value="$_file_dir/$_value"
+      printf 'P:%s\n' "$_value"
+      return 0
+      ;;
+    core.fsmonitor)
+      [[ "${_value,,}" != true && "${_value,,}" != false && -n "$_value" ]] || return 0
+      printf 'P:%s\n' "$_value"
+      ;;
+    alias.*) [[ "$_value" == '!'* ]] || return 0 ;;
     *)
       case "${_name##*.}" in
         clean | smudge | process | command | textconv | driver | helper | program | pager | editor | sshcommand | cmd | askpass | gitproxy) ;;
@@ -215,32 +224,61 @@ function configured_words() {
       esac
       ;;
   esac
-  local _word
   for _word in "${_words[@]}"; do
     _word="${_word//[\'\"]/}"
     _word="${_word#!}"
     case "$_name" in
-      core.hookspath | core.fsmonitor | include.path | includeif.*.path | alias.* | *.clean | *.smudge | *.process | *.command | *.textconv | *.driver | *.helper | *.program | *.pager | *.editor | *.sshcommand | *.cmd | *.askpass | *.gitproxy) ;;
+      core.fsmonitor | alias.* | *.clean | *.smudge | *.process | *.command | *.textconv | *.driver | *.helper | *.program | *.pager | *.editor | *.sshcommand | *.cmd | *.askpass | *.gitproxy) ;;
       *) [[ "$_word" == ./* || "$_word" == ../* || "$_word" == /* || "$_word" == "~/"* ]] || continue ;;
     esac
     [[ -n "$_word" ]] || continue
-    if [[ "$_word" == "~/"* ]]; then
-      printf '%s/%s\n' "$(cd "$HOME" && pwd -P)" "${_word#"~/"}"
-    else
-      printf '%s\n' "$_word"
-    fi
+    [[ "$_word" != "~/"* ]] || _word="$(cd "$HOME" && pwd -P)/${_word#"~/"}"
+    printf 'C:%s\n' "$_word"
   done
 }
 
-# The resolved path of $2 (relative to the directory $1), when it exists inside one of the write roots
-# $3 and the arguments after it.
+# The absolute path $1 with ., .. and // resolved by name, whether or not it exists.
+function lexical_path() {
+  local -a _parts _kept=()
+  local _part
+  IFS=/ read -r -a _parts <<<"$1"
+  for _part in "${_parts[@]}"; do
+    case "$_part" in
+      "" | .) ;;
+      ..) ((${#_kept[@]} == 0)) || unset '_kept[-1]' ;;
+      *) _kept+=("$_part") ;;
+    esac
+  done
+  local IFS=/
+  printf '/%s\n' "${_kept[*]}"
+}
+
+# The path $1 with the symbolic links of its deepest existing part resolved, whether or not it exists.
+function resolved_path() {
+  local _path _tail=""
+  _path="$(lexical_path "$1")"
+  while [[ ! -e "$_path" && "$_path" != / ]]; do
+    _tail="/$(basename "$_path")$_tail"
+    _path="$(dirname "$_path")"
+  done
+  if [[ -d "$_path" ]]; then
+    _path="$(cd "$_path" && pwd -P)"
+  else
+    _path="$(cd "$(dirname "$_path")" && pwd -P)/$(basename "$_path")"
+  fi
+  printf '%s%s\n' "${_path%/}" "$_tail"
+}
+
+# The resolved path of $3 (relative to the directory $2), when it lies inside one of the write roots
+# that follow. $1 is "P" for a path that need not exist, "C" for one that must.
 function resolved_inside_roots() {
-  local _base="$1"
-  local _path="$2"
-  shift 2
+  local _kind="$1"
+  local _path="$3"
+  local _base="$2"
+  shift 3
   [[ "$_path" == /* ]] || _path="$_base/$_path"
-  [[ -e "$_path" ]] || return 1
-  _path="$(cd "$(dirname "$_path")" && printf '%s/%s' "$(pwd -P)" "$(basename "$_path")")" || return 1
+  [[ "$_kind" == P || -e "$_path" ]] || return 1
+  _path="$(resolved_path "$_path")"
   local _root
   for _root in "$@"; do
     if [[ "$_path" == "$_root"/* ]]; then
@@ -266,20 +304,24 @@ function configured_paths_of_repo() {
   shift
   local _top
   _top="$(git -C "$_repo" rev-parse --show-toplevel)"
-  local _entry _word _path
-  while IFS= read -r -d '' _entry; do
+  local _origin _entry _file_dir _word _path
+  while IFS= read -r -d '' _origin && IFS= read -r -d '' _entry; do
+    _file_dir="$_repo"
+    if [[ "$_origin" == file:* ]]; then
+      _file_dir="$(dirname "${_origin#file:}")"
+      [[ "$_file_dir" == /* ]] || _file_dir="$_repo/$_file_dir"
+    fi
     while IFS= read -r _word; do
-      _path="$(resolved_inside_roots "$_top" "$_word" "$@")" || continue
+      _path="$(resolved_inside_roots "${_word%%:*}" "$_top" "${_word#*:}" "$@")" || continue
       printf '%s\0' "$_path"
-    done < <(configured_words "$_entry")
-  done < <(git -C "$_repo" config --list -z)
+    done < <(configured_words "$_file_dir" "$_entry")
+  done < <(git -C "$_repo" config --list -z --show-origin)
 }
 
 # The files and directories that the Git configuration of the launch directory's repository and of
-# each checked-out submodule makes git run or read: the core.hooksPath directory, the core.fsmonitor
-# command, and any other value whose first word is a path (a pager, a filter, an included config).
-# Those inside the launch directory or the Git directory $1 are inside a write root, so an agent
-# could rewrite them and have the next unsandboxed git command run its code. NUL-separated.
+# each checked-out submodule makes git run or read, when they lie inside the launch directory or the
+# Git directory $1: the agent could rewrite them and have the next unsandboxed git command run its
+# code. NUL-separated.
 function configured_command_paths() {
   local _launch_dir
   _launch_dir="$(pwd -P)"

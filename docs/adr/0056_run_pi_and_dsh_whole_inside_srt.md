@@ -58,12 +58,16 @@ has little internal documentation, so wrapping it whole is the only method used 
     submodule and worktree files under `<launch dir>/**/.git`) but not the exact ones. Both are
     accepted as residual risk.
 - Files the repository's own Git configuration makes git run sit inside the write roots, so the
-    script also denies, by exact path, the `core.hooksPath` directory, the `core.fsmonitor`
-    command, and any other configured value whose first word is a path (a pager, a filter, an
-    included config), when it exists inside the launch directory or the common Git directory. The
-    configuration of the repository and of each checked-out submodule is read. A script or hook
-    that the project itself tracks and the owner runs, such as a Makefile or a package script,
-    stays writable: that is ordinary work in the repository, and the owner sees it in the diff.
+    script also denies them by exact path when they lie inside the launch directory or the common
+    Git directory. The `core.hooksPath` directory, the `core.fsmonitor` command, and the files of
+    `include.path` (resolved against the configuration file that names them) are denied even
+    before they exist, so the agent cannot create them. For the words of a command-valued setting
+    (a filter, a pager, an editor, a helper, a driver, a `!`-alias, or any value that starts like
+    a path) the existing ones are denied, since the words of an ordinary command are not files.
+    The configuration of the repository and of each checked-out submodule is read. A script or
+    hook that the project itself tracks and the owner runs, such as a Makefile or a package
+    script, stays writable: that is ordinary work in the repository, and the owner sees it in the
+    diff.
 - Before srt starts, the script checks the composed settings and refuses to launch, with a
     non-zero exit, when the policy is not valid JSON, a list is missing, filesystem enforcement is
     disabled, the credential read-denies or the Git and hook-state write-denies are absent, a write
