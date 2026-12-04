@@ -186,9 +186,18 @@ agent mints a one-hour installation token with a fixed permission list every 15 
 ([ADR-0055](docs/adr/0055_mint_the_agent_github_token_in_dotfiles.md)); its log is
 `~/Library/Logs/agent-github-token.log`.
 
+The GitHub Gateway of [agent-platform](https://github.com/furedea/agent-platform) is being wired in
+beside that token ([furedea/agent-config#291](https://github.com/furedea/agent-config/issues/291)).
+The `github-gateway` launchd agent serves it on `~/.local/state/agent-platform/run/github-gateway.sock`,
+which `GITHUB_GATEWAY_SOCKET` names for `gh-gw` in shells, Claude Code, Codex, and the T3 server. The
+`github-gateway-token` launchd agent mints the Gateway's own write token into
+`~/.local/state/agent-platform/gateway/token` every 15 minutes. Their logs are
+`~/Library/Logs/github-gateway.log` and `~/Library/Logs/github-gateway-token.log`.
+
 pi and dsh have no sandbox of their own, so the `pi` and `dsh` on PATH are launchers that run the
 whole agent, with its tools, hooks, and child processes, inside srt. The policy comes from the
-`sandbox` section of agent-config's Claude settings, plus unreadable `gh` logins, each agent's own
+`sandbox` section of agent-config's Claude settings, plus unreadable `gh` logins, a Gateway state
+directory they can neither read nor write, a socket directory they can only connect into, each agent's own
 state directory, and the model APIs; a policy that lacks a required protection stops the launch
 ([ADR-0056](docs/adr/0056_run_pi_and_dsh_whole_inside_srt.md)).
 

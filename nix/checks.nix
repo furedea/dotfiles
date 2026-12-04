@@ -186,13 +186,24 @@ let
         )
         && network.deniedDomains == [ ]
         # Written out here, like the hosts: agent-config widening its sockets must not widen pi and dsh unseen.
-        && network.allowUnixSockets == [ "/nix/var/nix/daemon-socket/socket" ]
+        &&
+          network.allowUnixSockets == [
+            "/nix/var/nix/daemon-socket/socket"
+            "~/.local/state/agent-platform/run/github-gateway.sock"
+          ]
         && network.allowLocalBinding == declaredSandbox.network.allowLocalBinding;
       "${name}-sandbox-denies-agent-credentials" = includes [
         "~/.ssh"
         "~/.config/gh"
         "~/.config/agent-harness/gh"
       ] filesystem.denyRead;
+      # The Gateway alone holds the write token; agents only connect to its socket, never replace it.
+      "${name}-sandbox-keeps-github-gateway-state-private" =
+        builtins.elem "~/.local/state/agent-platform/gateway" filesystem.denyRead
+        && includes [
+          "~/.local/state/agent-platform/gateway"
+          "~/.local/state/agent-platform/run"
+        ] filesystem.denyWrite;
       "${name}-sandbox-protects-git-and-hook-state" = includes [
         "~/**/.git/config"
         "~/**/.git/hooks"
@@ -299,6 +310,12 @@ let
   # Agents keep the gh config dir they had under agent-harness; dotfiles sets GH_CONFIG_DIR to it for Claude and Codex.
   ghConfigDir = "${home.home.homeDirectory}/.config/agent-harness/gh";
   agentGithubTokenJob = host: host.launchd.agents.agent-github-token.config;
+  gatewayStateDir = host: "${host.xdg.stateHome}/agent-platform/gateway";
+  gatewaySocket = host: "${host.xdg.stateHome}/agent-platform/run/github-gateway.sock";
+  gatewayTokenJob = host: host.launchd.agents.github-gateway-token.config;
+  gatewayService = host: host.launchd.agents.github-gateway.config;
+  gatewayConfigFile = host: host.xdg.configFile."agent-platform/github-gateway.json";
+  agentPlatformPackages = inputs.agent-platform.packages.${pkgs.stdenv.hostPlatform.system};
   githubAppKey = "${home.home.homeDirectory}/.ssh/github_app.pem";
   # A deny entry covers the key when it names the key or a directory above it, in any spelling the harnesses accept.
   denyCoversGithubAppKey =
@@ -560,6 +577,78 @@ in
       # Installation tokens live one hour; each run mints a new one, so several runs fit in that hour.
       agent-github-token-refreshes-within-lifetime =
         (agentGithubTokenJob home).StartInterval * 3 < 60 * 60;
+      # The Gateway's write token has its own job and file; the agents' gh token job stays as it is.
+      github-gateway-token-job-on-both =
+        builtins.all
+          (
+            host:
+            let
+              job = gatewayTokenJob host;
+            in
+            host.launchd.agents.github-gateway-token.enable
+            &&
+              builtins.tail job.ProgramArguments == [
+                "--format"
+                "raw"
+                "5354507"
+                "${host.home.homeDirectory}/.ssh/github_app.pem"
+                (gatewayStateDir host)
+                "actions=read"
+                "contents=write"
+                "issues=write"
+                "metadata=read"
+                "pull_requests=write"
+              ]
+            && job.StartInterval * 3 < 60 * 60
+            && job.RunAtLoad
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      github-gateway-service-on-both =
+        builtins.all
+          (
+            host:
+            let
+              service = gatewayService host;
+              configFile = gatewayConfigFile host;
+            in
+            host.launchd.agents.github-gateway.enable
+            &&
+              service.ProgramArguments == [
+                (lib.getExe agentPlatformPackages.github-gateway)
+                "--config"
+                "${host.xdg.configHome}/agent-platform/github-gateway.json"
+              ]
+            && service.KeepAlive
+            && service.RunAtLoad
+            # The Gateway runs git with the PATH it was started with.
+            && builtins.elem "${pkgs.git}/bin" (lib.splitString ":" service.EnvironmentVariables.PATH)
+            &&
+              builtins.fromJSON configFile.text == {
+                socket_path = gatewaySocket host;
+                gateway = {
+                  token_path = "${gatewayStateDir host}/token";
+                  state_dir = "${gatewayStateDir host}/state";
+                  mirrors_dir = "${gatewayStateDir host}/mirrors";
+                  audit_log_path = "${gatewayStateDir host}/audit.jsonl";
+                  trusted_owners = [ "furedea" ];
+                  app_login = "furedea-agent[bot]";
+                  github_api_url = "https://api.github.com";
+                  git_remote_template = "https://github.com/{repository}.git";
+                };
+              }
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      gh-gw-on-path = builtins.elem agentPlatformPackages.gh-gw home.home.packages;
+      # gh-gw finds the Gateway through this variable in agents that skip .zshenv.
+      github-gateway-socket-in-agent-envs =
+        (claudeEnv.GITHUB_GATEWAY_SOCKET or null) == gatewaySocket home
+        && (codexEnv.GITHUB_GATEWAY_SOCKET or null) == gatewaySocket home;
       # Default-on telemetry and update checks stay off in login shells and in agents that skip .zshenv.
       telemetry-opt-outs-in-agent-envs =
         builtins.all (name: (claudeEnv.${name} or null) == telemetryOptOuts.${name}) (
@@ -887,6 +976,8 @@ in
       # Exit 78 (the desktop owns ~/.t3) must not restart in a tight loop.
       t3-service-throttled-restart = t3Service.KeepAlive && t3Service.ThrottleInterval == 60;
       t3-service-existing-state = t3Service.EnvironmentVariables.T3CODE_HOME == t3ServiceState;
+      t3-service-github-gateway-socket =
+        (t3Service.EnvironmentVariables.GITHUB_GATEWAY_SOCKET or null) == gatewaySocket mbpHome;
       t3-service-loopback = t3Service.EnvironmentVariables.T3CODE_HOST == "127.0.0.1";
       t3-service-own-port =
         t3Service.EnvironmentVariables.T3CODE_PORT == "3774"
