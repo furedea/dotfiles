@@ -86,6 +86,14 @@ EOF
   [ "$output" = "disabled 1 1 1 1" ]
 }
 
+@test "startup points gh-gw at the GitHub Gateway socket" {
+  run --separate-stderr env -u GITHUB_GATEWAY_SOCKET HOME="$TEST_HOME" \
+    zsh -df -c "source '$REPO_ROOT/zsh/.zshenv'; print -r -- \$GITHUB_GATEWAY_SOCKET"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "$TEST_HOME/.local/state/agent-platform/run/github-gateway.sock" ]
+}
+
 @test "hl expands to the local main Herdr session" {
   run env \
     HOME="$TEST_HOME" \

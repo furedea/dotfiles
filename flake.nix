@@ -28,6 +28,13 @@
         nixpkgs-unstable.follows = "nixpkgs-unstable";
       };
     };
+    agent-platform = {
+      url = "github:furedea/agent-platform";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        nixpkgs-unstable.follows = "nixpkgs-unstable";
+      };
+    };
   };
 
   outputs =
@@ -41,6 +48,7 @@
       llm-agents,
       agent-harness,
       agent-config,
+      agent-platform,
       ...
     }:
     let
@@ -73,6 +81,7 @@
           herdrPackage
           agent-harness
           agent-config
+          agent-platform
           system
           ;
       };

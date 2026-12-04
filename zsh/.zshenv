@@ -31,6 +31,9 @@ export HOMEBREW_NO_ANALYTICS=1
 export DSH_TELEMETRY_DISABLED=1
 export AGENT_BROWSER_NO_VERSION_CHECK=1
 
+# gh-gw asks the GitHub Gateway, which the github-gateway launchd agent serves here.
+export GITHUB_GATEWAY_SOCKET="$HOME/.local/state/agent-platform/run/github-gateway.sock"
+
 # T3 Code sends telemetry unless this parses as false; the desktop app forwards it to its server (ADR-0048).
 export T3CODE_TELEMETRY_ENABLED=false
 # Belt and braces: relay tracing also stops when T3 OTel export is disabled (ADR-0048).

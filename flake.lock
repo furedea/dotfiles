@@ -50,6 +50,29 @@
         "type": "github"
       }
     },
+    "agent-platform": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-unstable": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796371258,
+        "narHash": "sha256-H7pMsP9natQrLJW42D4Rksa+y1iNGBAxVR2iYJwcxcg=",
+        "owner": "furedea",
+        "repo": "agent-platform",
+        "rev": "5d43fa297f48020679b0e0ae1ede913e55493aaf",
+        "type": "github"
+      },
+      "original": {
+        "owner": "furedea",
+        "repo": "agent-platform",
+        "type": "github"
+      }
+    },
     "brew-src": {
       "flake": false,
       "locked": {
@@ -266,6 +289,7 @@
       "inputs": {
         "agent-config": "agent-config",
         "agent-harness": "agent-harness",
+        "agent-platform": "agent-platform",
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "nix-darwin": "nix-darwin",
