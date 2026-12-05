@@ -9,11 +9,11 @@
 # would replace the vendor signature and break the Keychain ACL match across updates.
 stdenv.mkDerivation (finalAttrs: {
   pname = "codex";
-  version = "0.173.0";
+  version = "0.174.0";
 
   src = fetchurl {
     url = "https://github.com/openai/codex/releases/download/rust-v${finalAttrs.version}/codex-package-aarch64-apple-darwin.tar.gz";
-    hash = "sha256-EoqsO8ED7JvOuYJFszVNP+sGQpHYDuSJV1O5F0724Tw=";
+    hash = "sha256-YGE/T5LTGf/DBluMB7sTOQaerse44pBQxprtH1kiTvU=";
   };
 
   sourceRoot = ".";
