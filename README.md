@@ -166,7 +166,7 @@ The cask list in `nix/darwin/default.nix` is authoritative.
 
 Default-on telemetry and update checks are disabled for GitHub CLI, gh-stack,
 Homebrew, dsh, Codex, Atuin, and Lazygit; the environment opt-outs are exported
-from `zsh/.zshenv` and from the Claude Code and Codex environments. lspmux listens
+from `zsh/zshenv` and from the Claude Code and Codex environments. lspmux listens
 on a Unix socket under `~/Library/Application Support/lspmux/` instead of TCP.
 
 Activation rebuilds the Zsh completion cache, reports how to export the SSH public key
@@ -232,20 +232,23 @@ After merging dotfiles changes, run `darwin-rebuild switch` on `main`.
 
 The following repository sources are linked directly into the home directory:
 
-| Source                                       | Target                                 |
-| -------------------------------------------- | -------------------------------------- |
-| `zsh/.zshrc`, `zsh/.zshenv`, `zsh/.zprofile` | `~/.zshrc`, `~/.zshenv`, `~/.zprofile` |
-| `bash/.bashrc`                               | `~/.bashrc`                            |
-| `git/ignore`                                 | `~/.config/git/ignore`                 |
-| `nvim/`                                      | `~/.config/nvim`                       |
-| `vim/.vimrc`                                 | `~/.vimrc`                             |
-| `starship/starship.toml`                     | `~/.config/starship.toml`              |
-| `ghostty/config`                             | `~/.config/ghostty/config`             |
-| `zed/settings.json`                          | `~/.config/zed/settings.json`          |
-| `karabiner/karabiner.json`                   | `~/.config/karabiner/karabiner.json`   |
-| `herdr/config.toml`                          | `~/.config/herdr/config.toml`          |
-| `dprint.json`                                | `~/dprint.json`                        |
-| `.editorconfig`                              | `~/.editorconfig`                      |
+| Source                     | Target                               |
+| -------------------------- | ------------------------------------ |
+| `zsh/.zprofile`            | `~/.zprofile`                        |
+| `bash/.bashrc`             | `~/.bashrc`                          |
+| `git/ignore`               | `~/.config/git/ignore`               |
+| `nvim/`                    | `~/.config/nvim`                     |
+| `vim/.vimrc`               | `~/.vimrc`                           |
+| `starship/starship.toml`   | `~/.config/starship.toml`            |
+| `ghostty/config`           | `~/.config/ghostty/config`           |
+| `zed/settings.json`        | `~/.config/zed/settings.json`        |
+| `karabiner/karabiner.json` | `~/.config/karabiner/karabiner.json` |
+| `herdr/config.toml`        | `~/.config/herdr/config.toml`        |
+| `dprint.json`              | `~/dprint.json`                      |
+| `.editorconfig`            | `~/.editorconfig`                    |
+
+`zsh/zshrc` and `zsh/zshenv` are copied into the Nix store and linked to `~/.zshrc` and
+`~/.zshenv`, so edits to them take effect only after activation.
 
 Git, GitHub CLI, Lazygit, Atuin, Yazi, Zsh plugin paths, and rendered agent files
 are generated from Home Manager modules rather than linked from similarly named

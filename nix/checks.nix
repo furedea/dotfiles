@@ -282,7 +282,7 @@ let
   ];
   shellConfigs = map builtins.readFile [
     ../bash/.bashrc
-    ../zsh/.zshrc
+    ../zsh/zshrc
   ];
   noSecrets =
     environment:
@@ -658,7 +658,7 @@ in
           builtins.attrNames telemetryOptOuts
         );
       telemetry-opt-outs-in-zshenv = builtins.all (
-        line: lib.hasInfix "${line}\n" (builtins.readFile ../zsh/.zshenv)
+        line: lib.hasInfix "${line}\n" (builtins.readFile ../zsh/zshenv)
       ) telemetryOptOutExports;
       codex-analytics-disabled =
         (codexSettings.analytics.enabled or true) == false
@@ -745,7 +745,7 @@ in
       lazygit-no-update-check = (home.programs.lazygit.settings.update.method or null) == "never";
       lspmux-unix-socket-only =
         (lspSettings.listen or null) == lspmuxSocket && (lspSettings.connect or null) == lspmuxSocket;
-      carapace-no-uninstalled-bridge = !(lib.hasInfix "inshellisense" (builtins.readFile ../zsh/.zshrc));
+      carapace-no-uninstalled-bridge = !(lib.hasInfix "inshellisense" (builtins.readFile ../zsh/zshrc));
       # Agents run in T3 Code, so Herdr stays a terminal UI with no agent skill, hook, plugin, or herdr-core.
       herdr-terminal-ui-only =
         builtins.elem "herdr" homeNames
@@ -833,7 +833,7 @@ in
       # agent-browser on Darwin bundles no browser; it must point at the cask-installed Chrome.
       agent-browser-uses-cask-chrome =
         lib.hasInfix ''export AGENT_BROWSER_EXECUTABLE_PATH="${chromeExecutable}"'' (
-          builtins.readFile ../zsh/.zshenv
+          builtins.readFile ../zsh/zshenv
         )
         && lib.hasInfix ''"google-chrome"'' mbp.homebrew.brewfile;
       # Building codexPackage runs its install check: the vendor Developer ID signature must survive.
@@ -865,7 +865,7 @@ in
         in
         lazygitCommands != [ ]
         && builtins.all pinned lazygitCommands
-        && builtins.any pinned (lib.splitString "\n" (builtins.readFile ../zsh/.zshrc));
+        && builtins.any pinned (lib.splitString "\n" (builtins.readFile ../zsh/zshrc));
       lspmux-persistent = lsp.enable && lsp.config.RunAtLoad && lsp.config.KeepAlive;
       lspmux-server =
         lib.hasPrefix "/nix/store/" (builtins.head lsp.config.ProgramArguments)
@@ -1005,13 +1005,13 @@ in
       # DO_NOT_TRACK=1 takes precedence over T3CODE_TELEMETRY_ENABLED from T3 0.1.13 on.
       t3-telemetry-service-do-not-track = (t3Service.EnvironmentVariables.DO_NOT_TRACK or null) == "1";
       t3-telemetry-zshenv-do-not-track = lib.hasInfix "export DO_NOT_TRACK=1\n" (
-        builtins.readFile ../zsh/.zshenv
+        builtins.readFile ../zsh/zshenv
       );
       t3-telemetry-zshenv-otel-disabled =
-        lib.hasInfix "export T3CODE_OTEL_SDK_DISABLED=true\n" (builtins.readFile ../zsh/.zshenv)
-        && !(lib.hasInfix "export OTEL_SDK_DISABLED" (builtins.readFile ../zsh/.zshenv));
+        lib.hasInfix "export T3CODE_OTEL_SDK_DISABLED=true\n" (builtins.readFile ../zsh/zshenv)
+        && !(lib.hasInfix "export OTEL_SDK_DISABLED" (builtins.readFile ../zsh/zshenv));
       t3-telemetry-zshenv-env = lib.hasInfix "export T3CODE_TELEMETRY_ENABLED=false\n" (
-        builtins.readFile ../zsh/.zshenv
+        builtins.readFile ../zsh/zshenv
       );
       # T3 Connect is unused (ADR-0045) and Nix owns updates; `clients` stays open for the phone.
       t3-telemetry-policy-content =

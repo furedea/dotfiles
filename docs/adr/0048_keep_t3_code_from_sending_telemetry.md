@@ -23,7 +23,7 @@ Chosen option: "Four layers", because each layer fails differently and the other
 regression in how T3 reads the variable does not matter while the policy and the blocked hosts hold,
 and the check notices a new endpoint or a lost layer instead of waiting for a leak.
 
-- Config: `T3CODE_TELEMETRY_ENABLED=false` in `zsh/.zshenv` (the desktop app starts `$SHELL -ilc` and
+- Config: `T3CODE_TELEMETRY_ENABLED=false` in `zsh/zshenv` (the desktop app starts `$SHELL -ilc` and
     forwards it to its bundled server), in the `t3-server` agent's environment, and in the launchd
     user environment through a one-shot agent (`launchctl setenv`) for apps started from the Dock.
     `T3CODE_OTEL_SDK_DISABLED=true` goes to the same three places as belt and braces: relay tracing
