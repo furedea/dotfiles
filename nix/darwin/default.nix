@@ -15,6 +15,7 @@ let
 
   t3Telemetry = import ../t3_telemetry.nix;
   tinycast = import ./tinycast_preferences.nix { inherit lib; };
+  rex = import ./rex_preferences.nix;
   t3Policy = t3Telemetry.policyJson pkgs;
   # Telemetry endpoints of apps: PostHog cloud ingestion (embedded in Homerow),
   # and the Nani favicon proxy f.kiok.jp, which receives the origin of viewed pages.
@@ -283,6 +284,8 @@ in
       };
       # Tinycast: launcher with per-app hotkeys
       "com.abueammar.tinycast" = tinycast.preferences;
+      # Rex: stable workspace and server settings
+      "com.superlogical.rex" = rex.preferences;
       # Homerow: keyboard-driven macOS navigation
       "com.superultra.Homerow" = {
         "launch-at-login" = true;
