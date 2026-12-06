@@ -9,7 +9,6 @@ dependencies = []
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = ["-n", "auto"]
-markers = ["integration: requires the installed macOS Home Manager profile or Nix-built packages"]
 
 [tool.deptry]
 ignore_notebooks = true

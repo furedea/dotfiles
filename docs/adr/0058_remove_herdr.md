@@ -5,9 +5,11 @@
 Herdr was kept as a terminal multiplexer after its agent integrations were dropped, because agent
 sessions and approved lanes run in T3 Code
 ([agent-config ADR-0035](https://github.com/furedea/agent-config/blob/main/docs/adr/0035_carry_lanes_only_on_t3_code_and_drop_herdr.md)).
-It is no longer used, yet it still costs a package from `llm-agents.nix`, a generated zsh completion,
-a linked config, a merge popup script with its tests, two shell abbreviations, and a config-reload
-activation hook that must keep working on every update.
+The owner has since moved to Rex (the Dock slot and the Option+K hotkey now point at it), so Herdr is
+no longer used. It still costs a package from `llm-agents.nix`, a generated zsh completion, a linked
+config, a merge popup script with its tests, and a config-reload activation hook that must keep
+working on every update. Its `hl` and `hr` Zsh abbreviations were already removed when the Zsh
+configuration moved into the Nix store.
 
 ## Considered Options
 

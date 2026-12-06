@@ -382,8 +382,7 @@ comment stating why. Put such tests in their own file (for example
 Linux, while `bats --recursive tests` on a Mac runs everything.
 
 CI checks shell integration with Bats and checks Python automation with Ruff, ty,
-and pytest. Tests marked `integration` run in the Bats job; other pytest tests run
-separately without duplicating those cases.
+and pytest.
 CI checks all tracked `.sh` files with ShellCheck and shfmt, failing if no scripts
 are selected. Zsh files are not passed to these Bash checks. CI checks Lua with
 Selene and StyLua, checks Nix with Statix, deadnix, and nixfmt, checks JSON/TOML/Markdown
