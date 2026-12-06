@@ -29,7 +29,7 @@ on the charger. Pairing and `tailscale serve` stay outside this repository.
 
 The other options lose on one point each:
 
-- The Herdr desktop app was tried beside T3 Code with its telemetry off, then removed because the owner kept T3 Code as the main client; the Herdr terminal UI stays.
+- The Herdr desktop app was tried beside T3 Code with its telemetry off, then removed because the owner kept T3 Code as the main client.
 - The desktop-owned server stops when the app quits and is reachable only while that window is open.
 - T3 Connect makes a vendor relay hold the signing authority for access to an agent runtime and
     needs a Clerk account.

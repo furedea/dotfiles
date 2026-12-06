@@ -6,7 +6,6 @@
   dotfilesDir,
   unstable,
   llm-agents,
-  herdrPackage,
   agent-harness,
   agent-config,
   agent-platform,
@@ -163,9 +162,6 @@ let
   repoCommand = pkgs.writeShellScriptBin "repo" ''
     exec ${automationPython} -I -B "${dotfilesDir}/github/repo.py" "$@"
   '';
-  herdrMergeCommand = pkgs.writeShellScript "herdr_merge_pull_request" ''
-    exec ${automationPython} -I -B "${dotfilesDir}/herdr/merge_pull_request.py" "$@"
-  '';
   zshCacheBuilder = pkgs.writeText "build_cache.zsh" (builtins.readFile ../../zsh/build_cache.zsh);
   # The agent-config hooks and the sandbox exclusion accept only plain single calls, which the
   # upstream guides do not follow; these rules go right after the frontmatter so agents read them first.
@@ -225,11 +221,6 @@ let
       | ${insertLocalRules agentDesktopLocalRules} >| "$out/SKILL.md"
     grep -qx 'name: agent-desktop' "$out/SKILL.md"
   '';
-  herdrZshCompletion = pkgs.runCommand "herdr-zsh-completion" { } ''
-    set -euxCo pipefail
-    mkdir -p "$out/share/zsh/site-functions"
-    ${lib.getExe herdrPackage} completion zsh >| "$out/share/zsh/site-functions/_herdr"
-  '';
   # agy is closed source; only its acp subcommand (T3 Code's entry point) accepts --disable_telemetry.
   # The script also restores the user's permissions and hooks in the profile T3 Code passes to acp.
   telemetryFreeAntigravity = pkgs.writeShellScriptBin "agy" ''
@@ -276,8 +267,6 @@ in
       # Developer workflow
       ghq
       gitWtPackage
-      herdrPackage
-      herdrZshCompletion
       just
       mosh
       repoCommand
@@ -886,11 +875,6 @@ in
           '  pbpaste >| "$HOME/.ssh/id_ed25519.pub"'
       fi
     '';
-    # The config link targets the working tree, so a running server keeps its old config until reloaded.
-    herdrConfigReload = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      run ${lib.getExe herdrPackage} --session main server reload-config >/dev/null 2>&1 \
-        || echo "herdr: config reload skipped (server not running?)"
-    '';
   };
 
   # lazygit reads XDG_CONFIG_HOME/lazygit/config.yml first when XDG_CONFIG_HOME is set
@@ -1002,7 +986,5 @@ in
     ".config/ghostty/config".source = link "ghostty/config";
     ".config/zed/settings.json".source = link "zed/settings.json";
     ".config/karabiner/karabiner.json".source = link "karabiner/karabiner.json";
-    ".config/herdr/config.toml".source = link "herdr/config.toml";
-    ".local/libexec/herdr_merge_pull_request.sh".source = herdrMergeCommand;
   };
 }

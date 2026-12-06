@@ -38,8 +38,8 @@ wiring; `unstable` is the separately imported `nixpkgs-unstable` package set.
 
 ## Flake Inputs
 
-Use `flake.nix` for input names and URLs, and `flake.lock` for pinned revisions. Claude Code,
-Codex, and Herdr packages come from `llm-agents`; `agent-harness` renders and deploys the personal
+Use `flake.nix` for input names and URLs, and `flake.lock` for pinned revisions. Claude Code
+and Codex packages come from `llm-agents`; `agent-harness` renders and deploys the personal
 source, which `agent-config` provides as `packages.default`. Inspect package selection and wrappers in `nix/home/default.nix` before
 changing an agent package.
 
@@ -124,8 +124,7 @@ selected package source, then update that predicate.
 
 ## Configuring Programs (home-manager modules)
 
-Read `nix/home/default.nix` → `programs` for enabled modules and their settings. Herdr is configured
-through its package, linked configuration, and activation hook in that file.
+Read `nix/home/default.nix` → `programs` for enabled modules and their settings.
 
 Shell initialization is maintained in `zsh/zshrc`, which Home Manager copies into the Nix store,
 so changes to it need a rebuild and activation. Check both that file and the owning

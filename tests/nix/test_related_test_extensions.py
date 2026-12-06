@@ -37,7 +37,6 @@ def test_nix_changes_select_configuration_and_packaged_runtime_contracts(
     assert {
         "tests/nix/configuration.bats",
         "tests/nix/agent_hook.bats",
-        "tests/herdr/herdr_command.bats",
         "tests/terminal-browser/terminal_browser.bats",
     } <= set(extension[source])
 
@@ -47,7 +46,6 @@ def test_nix_changes_select_configuration_and_packaged_runtime_contracts(
     [
         ("bash/.bashrc", {"configuration.bats"}),
         ("zsh/zshrc", {"configuration.bats"}),
-        ("herdr/config.toml", {"test_popup_command.py"}),
         ("nvim/init.lua", {"test_nvim_plugin_lock.py"}),
         ("nvim/lazy-lock.json", {"test_nvim_plugin_lock.py"}),
         (".gitignore", {"test_nvim_plugin_lock.py"}),

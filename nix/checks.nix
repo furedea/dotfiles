@@ -814,14 +814,12 @@ in
       lspmux-unix-socket-only =
         (lspSettings.listen or null) == lspmuxSocket && (lspSettings.connect or null) == lspmuxSocket;
       carapace-no-uninstalled-bridge = !(lib.hasInfix "inshellisense" (builtins.readFile ../zsh/zshrc));
-      # Agents run in T3 Code, so Herdr stays a terminal UI with no agent skill, hook, plugin, or herdr-core.
-      herdr-terminal-ui-only =
-        builtins.elem "herdr" homeNames
-        && !(builtins.elem "herdr-core" homeNames)
-        && !(home.programs.agent-harness.skills ? herdr)
-        && builtins.attrNames home.programs.agent-harness.hooks == [ ]
-        && !(home.home.activation ? herdrPlugins)
-        && !(lib.any (lib.hasPrefix ".config/herdr/plugins/") (builtins.attrNames home.home.file));
+      # Herdr is gone with its integrations; agents run in T3 Code and get no external hooks.
+      herdr-removed =
+        !(builtins.elem "herdr" homeNames)
+        && !(home.home.activation ? herdrConfigReload)
+        && !(home.home.file ? ".config/herdr/config.toml")
+        && builtins.attrNames home.programs.agent-harness.hooks == [ ];
       # Sandboxed agents cannot write ~/.local/state/nvim, so Neovim would drop nvim.log in the workspace.
       agent-nvim-log-in-writable-state =
         let
@@ -883,10 +881,8 @@ in
             "agy"
             "claude-code"
             "codex"
-            "herdr"
           ]
         ) homeNames == [
-          "herdr"
           "agy"
           "claude-code"
           "codex"

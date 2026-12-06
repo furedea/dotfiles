@@ -15,7 +15,7 @@ markers = ["integration: requires the installed macOS Home Manager profile or Ni
 ignore_notebooks = true
 
 [tool.vulture]
-paths = ["github", "herdr", "zsh", "tests"]
+paths = ["github", "zsh", "tests"]
 min_confidence = 100
 sort_by_size = true
 exclude = [".venv", "build", "dist"]
@@ -45,7 +45,7 @@ audit = [
 
 [tool.ruff]
 target-version = "py315"
-src = ["github", "herdr", "zsh", "tests"]
+src = ["github", "zsh", "tests"]
 line-length = 119
 
 [tool.ruff.format]
@@ -139,7 +139,7 @@ max-args = 3
 max-nested-blocks = 2
 
 [tool.ty.src]
-include = ["github", "herdr", "zsh", "tests"]
+include = ["github", "zsh", "tests"]
 
 [tool.ty.analysis]
 respect-type-ignore-comments = true

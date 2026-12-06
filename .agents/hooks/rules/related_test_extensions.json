@@ -11,30 +11,21 @@
   "flake.nix": [
     "tests/nix/configuration.bats",
     "tests/nix/agent_hook.bats",
-    "tests/herdr/herdr_command.bats",
     "tests/terminal-browser/terminal_browser.bats"
   ],
   "flake.lock": [
     "tests/nix/configuration.bats",
     "tests/nix/agent_hook.bats",
-    "tests/herdr/herdr_command.bats",
     "tests/terminal-browser/terminal_browser.bats"
   ],
   "nix/**": [
     "tests/nix/configuration.bats",
     "tests/nix/agent_hook.bats",
-    "tests/herdr/herdr_command.bats",
     "tests/terminal-browser/terminal_browser.bats"
   ],
   "github/repo.py": [
     "tests/github/test_repo.py",
     "tests/github/test_repo_cli.py"
-  ],
-  "herdr/config.toml": [
-    "tests/herdr/test_popup_command.py"
-  ],
-  "herdr/merge_pull_request.py": [
-    "tests/herdr/test_merge_pull_request_cli.py"
   ],
   "zsh/esa.py": [
     "tests/esa/zsh.bats",

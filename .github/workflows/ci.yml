@@ -66,10 +66,10 @@ jobs:
         uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
 
       - name: Run ruff format
-        run: uv run ruff format --check github herdr zsh tests
+        run: uv run ruff format --check github zsh tests
 
       - name: Run ruff check
-        run: uv run ruff check github herdr zsh tests
+        run: uv run ruff check github zsh tests
 
       - name: Run ty
         run: uv run ty check
