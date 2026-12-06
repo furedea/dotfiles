@@ -19,7 +19,7 @@ let
   # A list, not an attrset, because Tinycast shows bound apps in this order.
   appHotkeys = [
     (app "org.nixos.t3code-desktop" 38) # J
-    (app "com.mitchellh.ghostty" 40) # K
+    (app "com.superlogical.rex" 40) # K
     (app "com.1password.1password" 35) # P
     (app "com.openai.codex" 32) # U
     (app "com.apple.finder" 3) # F
@@ -142,5 +142,8 @@ in
   preferences = settings // hotkeys // { boundAppBundleIDs = map (a: a.bundleId) appHotkeys; };
 
   # Keys of earlier declarations: CustomUserPreferences never deletes them.
-  retiredKeys = [ "hotkey.app.org.nixos.T3 Code (Beta)" ];
+  retiredKeys = [
+    "hotkey.app.org.nixos.T3 Code (Beta)"
+    "hotkey.app.com.mitchellh.ghostty"
+  ];
 }

@@ -118,15 +118,24 @@ let
     host:
     let
       tinycast = tinycastPreferences host;
-      oldT3BundleId = "org.nixos.T3 Code (Beta)";
+      retiredBundleIds = [
+        "org.nixos.T3 Code (Beta)"
+        "com.mitchellh.ghostty"
+      ];
       activation = host.system.activationScripts.postActivation.text;
     in
     tinycast != { }
-    # The retired T3 Code bundle ID neither stays bound nor keeps a hotkey.
-    && !(builtins.elem oldT3BundleId (tinycast.boundAppBundleIDs or [ ]))
-    && !(tinycast ? "hotkey.app.${oldT3BundleId}")
+    # Retired bundle IDs (the old T3 Code, Ghostty) neither stay bound nor keep a hotkey.
+    && lib.all (
+      bundleId:
+      !(builtins.elem bundleId (tinycast.boundAppBundleIDs or [ ]))
+      && !(tinycast ? "hotkey.app.${bundleId}")
+    ) retiredBundleIds
     # CustomUserPreferences never deletes keys, so a stale hotkey of a host migrated earlier is removed on activation.
-    && lib.hasInfix "defaults delete com.abueammar.tinycast 'hotkey.app.${oldT3BundleId}'" activation
+    && lib.all (
+      bundleId:
+      lib.hasInfix "defaults delete com.abueammar.tinycast ${lib.escapeShellArg "hotkey.app.${bundleId}"}" activation
+    ) retiredBundleIds
     # Window frames, panel state, binary values and the Quicklinks sqlite stay with the app.
     && !(lib.any (key: builtins.hasAttr key tinycast) tinycastUnmanagedKeys)
     && !(lib.any (key: lib.any (prefix: lib.hasPrefix prefix key) tinycastUnmanagedKeyPrefixes) (
@@ -983,9 +992,9 @@ in
       tinycast-t3-code-hotkey =
         tinycastDeclaresAppHotkey mbp "org.nixos.t3code-desktop" 38
         && tinycastDeclaresAppHotkey mba "org.nixos.t3code-desktop" 38;
-      tinycast-ghostty-hotkey =
-        tinycastDeclaresAppHotkey mbp "com.mitchellh.ghostty" 40
-        && tinycastDeclaresAppHotkey mba "com.mitchellh.ghostty" 40;
+      tinycast-rex-hotkey =
+        tinycastDeclaresAppHotkey mbp "com.superlogical.rex" 40
+        && tinycastDeclaresAppHotkey mba "com.superlogical.rex" 40;
       tinycast-manages-stable-settings-only =
         tinycastManagesStableSettingsOnly mbp && tinycastManagesStableSettingsOnly mba;
       rex-manages-stable-settings-only =

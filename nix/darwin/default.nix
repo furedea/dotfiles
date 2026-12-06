@@ -195,7 +195,7 @@ in
         {
           app = "${config.users.users.${username}.home}/Applications/Home Manager Apps/T3 Code (Beta).app";
         }
-        { app = "/Applications/Ghostty.app"; }
+        { app = "/Applications/Rex.app"; }
         { app = "/Applications/Dia.app"; }
         { app = "/Applications/Obsidian.app"; }
         { app = "/Applications/OrbStack.app"; }
