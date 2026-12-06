@@ -12,17 +12,12 @@ let
     (builtins.fromJSON (builtins.readFile "${agentConfig}/agents/claude/settings.json")).sandbox;
 
   # Not in agent-config's denyRead: gh logins, including the token minted for agents.
+  # The GitHub Gateway's socket and state need no entry here: agent-config declares them (reachable
+  # socket, unreadable state, unwritable state and run directories) for every agent.
   extraDenyRead = [
     "~/.config/gh"
     "~/.config/agent-harness/gh"
-    githubGatewayStateDir
   ];
-
-  # The GitHub Gateway alone holds a write token: agents may connect to its socket, but neither read
-  # its state (the token included) nor replace the socket with one of their own.
-  githubGatewayStateDir = "~/.local/state/agent-platform/gateway";
-  githubGatewayRunDir = "~/.local/state/agent-platform/run";
-  githubGatewaySocket = "${githubGatewayRunDir}/github-gateway.sock";
 
   # Model APIs the two agents call, on top of the hosts Claude's sandbox allows.
   # pi signs in to ChatGPT (openai-codex), so it also reaches chatgpt.com and auth.openai.com.
@@ -71,21 +66,13 @@ let
       network = {
         allowedDomains = lib.unique (claudeSandbox.network.allowedDomains ++ modelApiHosts);
         deniedDomains = [ ];
-        allowUnixSockets = claudeSandbox.network.allowUnixSockets ++ [ githubGatewaySocket ];
-        inherit (claudeSandbox.network) allowLocalBinding;
+        inherit (claudeSandbox.network) allowUnixSockets allowLocalBinding;
       };
       inherit (claudeSandbox) enableWeakerNetworkIsolation;
       filesystem = {
         denyRead = lib.unique (claudeSandbox.filesystem.denyRead ++ extraDenyRead);
         allowWrite = lib.unique (claudeSandbox.filesystem.allowWrite ++ [ agent.stateDir ]);
-        denyWrite = lib.unique (
-          claudeSandbox.filesystem.denyWrite
-          ++ agent.managedPaths
-          ++ [
-            githubGatewayStateDir
-            githubGatewayRunDir
-          ]
-        );
+        denyWrite = lib.unique (claudeSandbox.filesystem.denyWrite ++ agent.managedPaths);
       };
     };
 
