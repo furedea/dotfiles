@@ -53,7 +53,7 @@ EOF
         XDG_CACHE_HOME="$TEST_HOME/.cache" \
         FPATH="$BATS_TEST_TMPDIR/functions" \
         PATH="$TEST_BIN:$PATH" \
-        zsh -dfi -c "source '$REPO_ROOT/zsh/.zshenv'; source '$REPO_ROOT/zsh/.zshrc'; whence -w cd"
+        zsh -dfi -c "source '$REPO_ROOT/zsh/zshenv'; source '$REPO_ROOT/zsh/zshrc'; whence -w cd"
 
       [ "$status" -eq 0 ]
       [ "$output" = "cd: builtin" ] || {
@@ -70,7 +70,7 @@ EOF
     XDG_CACHE_HOME="$TEST_HOME/.cache" \
     FPATH="$BATS_TEST_TMPDIR/functions" \
     PATH="$TEST_BIN:$PATH" \
-    zsh -dfi -c "source '$REPO_ROOT/zsh/.zshenv'; source '$REPO_ROOT/zsh/.zshrc'; alias cd"
+    zsh -dfi -c "source '$REPO_ROOT/zsh/zshenv'; source '$REPO_ROOT/zsh/zshrc'; alias cd"
 
   [ "$status" -eq 0 ]
   [ "$output" = "cd=j" ]
@@ -80,7 +80,7 @@ EOF
   run --separate-stderr env -u GH_TELEMETRY -u GH_STACK_NO_UPDATE_NOTIFIER \
     -u HOMEBREW_NO_ANALYTICS -u DSH_TELEMETRY_DISABLED -u AGENT_BROWSER_NO_VERSION_CHECK \
     HOME="$TEST_HOME" \
-    zsh -df -c "source '$REPO_ROOT/zsh/.zshenv'; print -r -- \$GH_TELEMETRY \$GH_STACK_NO_UPDATE_NOTIFIER \$HOMEBREW_NO_ANALYTICS \$DSH_TELEMETRY_DISABLED \$AGENT_BROWSER_NO_VERSION_CHECK"
+    zsh -df -c "source '$REPO_ROOT/zsh/zshenv'; print -r -- \$GH_TELEMETRY \$GH_STACK_NO_UPDATE_NOTIFIER \$HOMEBREW_NO_ANALYTICS \$DSH_TELEMETRY_DISABLED \$AGENT_BROWSER_NO_VERSION_CHECK"
 
   [ "$status" -eq 0 ]
   [ "$output" = "disabled 1 1 1 1" ]
@@ -88,36 +88,10 @@ EOF
 
 @test "startup points gh-gw at the GitHub Gateway socket" {
   run --separate-stderr env -u GITHUB_GATEWAY_SOCKET HOME="$TEST_HOME" \
-    zsh -df -c "source '$REPO_ROOT/zsh/.zshenv'; print -r -- \$GITHUB_GATEWAY_SOCKET"
+    zsh -df -c "source '$REPO_ROOT/zsh/zshenv'; print -r -- \$GITHUB_GATEWAY_SOCKET"
 
   [ "$status" -eq 0 ]
   [ "$output" = "$TEST_HOME/.local/state/agent-platform/run/github-gateway.sock" ]
-}
-
-@test "hl expands to the local main Herdr session" {
-  run env \
-    HOME="$TEST_HOME" \
-    XDG_CACHE_HOME="$TEST_HOME/.cache" \
-    FPATH="$BATS_TEST_TMPDIR/functions" \
-    PATH="$TEST_BIN:$PATH" \
-    zsh -dfi -c "source '$REPO_ROOT/zsh/.zshenv'; source '$REPO_ROOT/zsh/.zshrc'"
-
-  [ "$status" -eq 0 ]
-  grep -Fx -- "--quiet -S hl=herdr --session main" "$ABBR_LOG"
-}
-
-@test "hr expands to the home Mac Herdr session" {
-  run env \
-    HOME="$TEST_HOME" \
-    XDG_CACHE_HOME="$TEST_HOME/.cache" \
-    FPATH="$BATS_TEST_TMPDIR/functions" \
-    PATH="$TEST_BIN:$PATH" \
-    zsh -dfi -c "source '$REPO_ROOT/zsh/.zshenv'; source '$REPO_ROOT/zsh/.zshrc'"
-
-  [ "$status" -eq 0 ]
-  grep -Fx -- \
-    "--quiet -S hr=herdr --remote mbp --session main --remote-keybindings server" \
-    "$ABBR_LOG"
 }
 
 @test "interactive startup loads only the prebuilt completion dump" {
@@ -126,7 +100,7 @@ EOF
     XDG_CACHE_HOME="$TEST_HOME/.cache" \
     FPATH="$BATS_TEST_TMPDIR/functions" \
     PATH="$TEST_BIN:$PATH" \
-    zsh -dfi -c "source '$REPO_ROOT/zsh/.zshenv'; source '$REPO_ROOT/zsh/.zshrc'"
+    zsh -dfi -c "source '$REPO_ROOT/zsh/zshenv'; source '$REPO_ROOT/zsh/zshrc'"
 
   [ "$status" -eq 0 ]
   [ "$(cat "$COMPINIT_LOG")" = "-C -d $TEST_HOME/.cache/zsh/.zcompdump" ]
@@ -278,13 +252,13 @@ run_startup_path() {
     REPO_ROOT="$REPO_ROOT" \
     PATH="$1" \
     "$(command -v zsh)" -df "$2" '
-      source "$REPO_ROOT/zsh/.zshenv"
-      source "$REPO_ROOT/zsh/.zshenv"
+      source "$REPO_ROOT/zsh/zshenv"
+      source "$REPO_ROOT/zsh/zshenv"
       if [[ -o login ]]; then
         source "$REPO_ROOT/zsh/.zprofile"
       fi
       if [[ -o interactive ]]; then
-        source "$REPO_ROOT/zsh/.zshrc"
+        source "$REPO_ROOT/zsh/zshrc"
       fi
       print -rl -- "${path[@]}"
     '

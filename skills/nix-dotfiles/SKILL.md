@@ -84,7 +84,7 @@ selects `kaito@$(hostname -s)`.
 
 ### When symlinked dotfiles change
 
-Changes to files linked via `mkOutOfStoreSymlink` (e.g. `.zshrc`, `starship.toml`, `nvim/`) take effect immediately — no rebuild needed. The symlink points to the working tree, not the nix store.
+Changes to files linked via `mkOutOfStoreSymlink` (e.g. `starship.toml`, `nvim/`) take effect immediately — no rebuild needed. The symlink points to the working tree, not the nix store.
 
 ### When managed agent source changes
 
@@ -127,7 +127,8 @@ selected package source, then update that predicate.
 Read `nix/home/default.nix` → `programs` for enabled modules and their settings. Herdr is configured
 through its package, linked configuration, and activation hook in that file.
 
-Shell initialization is maintained in the linked `zsh/.zshrc`. Check both that file and the owning
+Shell initialization is maintained in `zsh/zshrc`, which Home Manager copies into the Nix store,
+so changes to it need a rebuild and activation. Check both that file and the owning
 program module before adding an integration; keep initialization in one place. Existing direnv
 and Atuin modules disable generated Zsh integration for this reason.
 

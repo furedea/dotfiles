@@ -129,5 +129,5 @@ function run_repository_search() {
     FPATH="$TEST_FUNCTIONS" \
     PATH="$TEST_BIN:$PATH" \
     zsh -dfi -c \
-    "source '$REPO_ROOT/zsh/.zshrc'; function zle() { :; }; ghq-fzf; print -r -- \"\$BUFFER\""
+    "source '$REPO_ROOT/zsh/zshrc'; function zle() { :; }; ghq-fzf; print -r -- \"\$BUFFER\""
 }

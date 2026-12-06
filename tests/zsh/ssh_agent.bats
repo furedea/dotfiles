@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # Interactive Zsh points SSH_AUTH_SOCK at the user's 1Password agent, never at another local agent.
-# macOS only: zsh/.zshrc attaches the 1Password agent and validates its socket only when OSTYPE is darwin,
+# macOS only: zsh/zshrc attaches the 1Password agent and validates its socket only when OSTYPE is darwin,
 # so every case here would pass vacuously on Linux.
 # bats file_tags=macos
 
@@ -22,15 +22,15 @@ run_startup() {
   # Expand variables in the child Zsh, not in the Bats process.
   # shellcheck disable=SC2016
   run env HOME="$TEST_HOME" zsh -dfi -c '
-    source "$REPO_ROOT/zsh/.zshenv"
+    source "$REPO_ROOT/zsh/zshenv"
     function autoload compinit carapace abbr atuin direnv starship zoxide() { :; }
-    source "$REPO_ROOT/zsh/.zshrc"
+    source "$REPO_ROOT/zsh/zshrc"
     print -r -- "${SSH_AUTH_SOCK:-unset}"
   '
 }
 
 @test "noninteractive startup does not attach an agent" {
-  run env HOME="$TEST_HOME" zsh -dfc 'source "$REPO_ROOT/zsh/.zshenv"; print -r -- "${SSH_AUTH_SOCK:-unset}"'
+  run env HOME="$TEST_HOME" zsh -dfc 'source "$REPO_ROOT/zsh/zshenv"; print -r -- "${SSH_AUTH_SOCK:-unset}"'
   [ "$status" -eq 0 ]
   [ "$output" = unset ]
 }

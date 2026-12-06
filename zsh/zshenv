@@ -18,7 +18,7 @@ function _insert_fallback_paths() {
 
 _insert_fallback_paths "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.gem/bin"
 # Enforced on every zsh start so stale inherited environments
-# (e.g. a long-running herdr server snapshot) cannot override it.
+# (e.g. a long-running server snapshot) cannot override it.
 export EDITOR=nvim
 export VISUAL=nvim
 # agent-browser bundles no browser on Darwin; use the Homebrew cask Chrome.

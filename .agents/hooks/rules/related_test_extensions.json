@@ -5,7 +5,7 @@
   "bash/.bashrc": [
     "tests/nix/configuration.bats"
   ],
-  "zsh/.zshrc": [
+  "zsh/zshrc": [
     "tests/nix/configuration.bats"
   ],
   "flake.nix": [
