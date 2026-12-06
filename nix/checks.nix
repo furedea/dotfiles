@@ -132,6 +132,65 @@ let
     && !(lib.any (key: lib.any (prefix: lib.hasPrefix prefix key) tinycastUnmanagedKeyPrefixes) (
       builtins.attrNames tinycast
     ));
+  rexPreferences = host: host.system.defaults.CustomUserPreferences."com.superlogical.rex" or { };
+  rexStableKeys = [
+    "SUAutomaticallyUpdate"
+    "SUEnableAutomaticChecks"
+    "Workspace.activityGrouping"
+    "Workspace.activityGroupingResetToPriority"
+    "Workspace.appearance"
+    "Workspace.inactivePaneFadeMode"
+    "Workspace.launchKeyboardLayoutID"
+    "Workspace.lightThemeID"
+    "Workspace.sidebarPosition"
+    "Workspace.sidebarShowsActivity"
+    "Workspace.tabIconTintMode"
+    "Workspace.tabStyle"
+    "Workspace.terminalFallbackFontNames"
+    "Workspace.terminalFontName"
+    "Workspace.usesStandardInactiveWindowPaneStyles"
+    "rex.developer-mode-enabled"
+    "rex.server.automatic-restart-enabled"
+    "rex.server.block-plugin-reload-enabled"
+    "rex.server.run-mode"
+    "rex.server.tailnet-enabled"
+    "rex.server.web-client-origin-patterns"
+  ];
+  rexUnmanagedKeys = [
+    "NSNavPanelExpandedSizeForOpenMode"
+    "NSOSPLastRootDirectory"
+    "Onboarding.firstRun"
+    "RexSync.servers"
+    "SUHasLaunchedBefore"
+    "SULastCheckTime"
+    "SUScheduledCheckInterval"
+    "SUUpdateGroupIdentifier"
+    "Shortcuts.newSessionSwapPrompt"
+    "Shortcuts.tabMoveArrowsPrompt"
+    "Workspace.customThemes"
+    "Workspace.darkThemeID"
+    "Workspace.lastFocusedSession"
+    "Workspace.programActivitySeen"
+    "Workspace.sidebarWidth"
+    "rex.local-server.cached-route.v1"
+    "rex.sync.hosts-migrated.v1"
+  ];
+  rexUnmanagedKeyPrefixes = [ "NSWindow Frame" ];
+  rexManagesStableSettingsOnly =
+    host:
+    let
+      rex = rexPreferences host;
+    in
+    lib.all (key: builtins.hasAttr key rex) rexStableKeys
+    && rex."rex.server.run-mode" or null == "bundled"
+    && rex."Workspace.terminalFontName" or null == "JetBrains Mono"
+    && rex."Workspace.terminalFallbackFontNames" or null == [ "Hiragino Sans" ]
+    && rex."rex.server.web-client-origin-patterns" or null == [ "https://rex.superlogical.com" ]
+    # Window frames, update state, sync state and themes holding host-local IDs stay with the app.
+    && !(lib.any (key: builtins.hasAttr key rex) rexUnmanagedKeys)
+    && !(lib.any (key: lib.any (prefix: lib.hasPrefix prefix key) rexUnmanagedKeyPrefixes) (
+      builtins.attrNames rex
+    ));
   t3SetenvAgent = host: host.home-manager.users.kaito.launchd.agents.t3-telemetry-off.config;
   t3ServicePath = lib.splitString ":" t3Service.EnvironmentVariables.PATH;
   t3ServiceState = "${mbpHome.home.homeDirectory}/.t3";
@@ -929,6 +988,8 @@ in
         && tinycastDeclaresAppHotkey mba "com.mitchellh.ghostty" 40;
       tinycast-manages-stable-settings-only =
         tinycastManagesStableSettingsOnly mbp && tinycastManagesStableSettingsOnly mba;
+      rex-manages-stable-settings-only =
+        rexManagesStableSettingsOnly mbp && rexManagesStableSettingsOnly mba;
       noninteractive-homebrew-cleanup = mbp.homebrew.onActivation.extraFlags == [ "--force" ];
       no-moshi-hook-package =
         builtins.all
