@@ -159,7 +159,7 @@ The cask list in `nix/darwin/default.nix` is authoritative.
     zoxide, ghq, roots, git-wt, fzf, eza, bat, fd, ripgrep, and Yazi
 - Git, Delta, GitHub CLI, Lazygit, Neovim, Tree-sitter, and Vim configuration
 - Nix, Bash, Python, Rust, TypeScript, Lua, LaTeX, formatting, and linting tools
-- Claude Code, Codex, pi, and Herdr
+- Claude Code, Codex, and pi
 - `programs.git`, `programs.delta`, `programs.gh`, `programs.lazygit`,
     `programs.direnv`, `programs.atuin`, `programs.agent-harness`, and
     `programs.yazi`
@@ -170,7 +170,7 @@ from `zsh/zshenv` and from the Claude Code and Codex environments. lspmux listen
 on a Unix socket under `~/Library/Application Support/lspmux/` instead of TCP.
 
 Activation rebuilds the Zsh completion cache, reports how to export the SSH public key
-from 1Password when it is missing, and reloads the running Herdr server's config.
+from 1Password when it is missing.
 
 ### AI Agent Environment
 
@@ -208,19 +208,6 @@ documented in agent-config's README and
 [ADRs](https://github.com/furedea/agent-config/tree/main/docs/adr), such as
 [ADR-0012](https://github.com/furedea/agent-config/blob/main/docs/adr/0012_keep_the_personal_agent_source_in_its_own_repository.md).
 
-Herdr replaces tmux for local and managed remote terminal sessions. It is only a
-terminal UI: agents run in T3 Code, so it carries no agent skill, hooks, or plugins
-([ADR-0057](docs/adr/0057_keep_herdr_as_a_terminal_ui_without_agent_integrations.md)).
-The local configuration uses `ctrl+a` as its prefix and adds popup commands for Yazi,
-Lazygit, a scratch shell, gh-dash, and squash-merging the current pull request.
-
-Attach directly to a managed remote host with:
-
-```sh
-herdr --remote <ssh-target>
-herdr --remote <ssh-target> --session <name>
-```
-
 #### Development Cycle
 
 The development cycle, its constraints, and where to open a session are documented
@@ -243,7 +230,6 @@ The following repository sources are linked directly into the home directory:
 | `ghostty/config`           | `~/.config/ghostty/config`           |
 | `zed/settings.json`        | `~/.config/zed/settings.json`        |
 | `karabiner/karabiner.json` | `~/.config/karabiner/karabiner.json` |
-| `herdr/config.toml`        | `~/.config/herdr/config.toml`        |
 | `dprint.json`              | `~/dprint.json`                      |
 | `.editorconfig`            | `~/.editorconfig`                    |
 
@@ -263,7 +249,6 @@ reference files.
 ├── docs/adr/                  # Durable architecture decisions
 ├── zsh/ and bash/             # Interactive shell configuration
 ├── nvim/ and vim/             # Editor configuration
-├── herdr/                     # Herdr UI and its pull-request merge popup
 ├── scripts/                   # Shell scripts that Nix packages
 ├── .agents/                   # Repository rules for the agent harness hooks
 ├── ghostty/                   # Terminal configuration
@@ -348,8 +333,8 @@ by Python unit and CLI integration tests under `tests/github/`.
 Automation logic uses Python's standard library, without runtime pip packages.
 The project environment supplies development tools such as pytest, Ruff, and ty.
 Nix pins the interpreter in deployed hook and statusline shebangs; the server
-bootstrap in agent-config pins them to its uv-managed interpreter. The `repo` and
-Herdr launchers use Nix's fixed Python with editable source files. Python entry points use isolated mode to ignore project import paths.
+bootstrap in agent-config pins them to its uv-managed interpreter. The `repo`
+launcher uses Nix's fixed Python with editable source files. Python entry points use isolated mode to ignore project import paths.
 For development or CI, run a source command with `python3 -I -B path/to/command.py`.
 The Zsh esa helper still uses `$XDG_CONFIG_HOME/dotfiles/bin/python3` (`~/.config`
 when unset), because it updates parent-shell state. See
@@ -362,7 +347,7 @@ Declarative Home Manager and host contracts also have native flake checks in
 `nix/checks.nix`.
 
 Tests are grouped by the feature they verify, not by implementation language.
-Python and Bats tests live together under directories such as `tests/herdr/`
+Python and Bats tests live together under directories such as `tests/github/`
 and `tests/nix/`. Agent hook and skill tests live with their source in
 [furedea/agent-config](https://github.com/furedea/agent-config). `tests/nix/` bridges the
 repository-wide native configuration checks, including the Home Manager rendering of the
@@ -397,8 +382,7 @@ comment stating why. Put such tests in their own file (for example
 Linux, while `bats --recursive tests` on a Mac runs everything.
 
 CI checks shell integration with Bats and checks Python automation with Ruff, ty,
-and pytest. Tests marked `integration` run in the Bats job; other pytest tests run
-separately without duplicating those cases.
+and pytest.
 CI checks all tracked `.sh` files with ShellCheck and shfmt, failing if no scripts
 are selected. Zsh files are not passed to these Bash checks. CI checks Lua with
 Selene and StyLua, checks Nix with Statix, deadnix, and nixfmt, checks JSON/TOML/Markdown

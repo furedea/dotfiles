@@ -71,14 +71,12 @@
         inherit system;
         config = { inherit allowUnfreePredicate; };
       };
-      herdrPackage = llm-agents.packages.${system}.herdr;
       homeSpecialArgs = {
         inherit
           username
           dotfilesDir
           unstable
           llm-agents
-          herdrPackage
           agent-harness
           agent-config
           agent-platform

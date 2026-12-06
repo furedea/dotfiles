@@ -195,7 +195,8 @@ in
         {
           app = "${config.users.users.${username}.home}/Applications/Home Manager Apps/T3 Code (Beta).app";
         }
-        { app = "/Applications/Ghostty.app"; }
+        # Rex is installed by hand; neither Homebrew nor Nix manages it.
+        { app = "/Applications/Rex.app"; }
         { app = "/Applications/Dia.app"; }
         { app = "/Applications/Obsidian.app"; }
         { app = "/Applications/OrbStack.app"; }

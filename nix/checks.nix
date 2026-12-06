@@ -118,15 +118,24 @@ let
     host:
     let
       tinycast = tinycastPreferences host;
-      oldT3BundleId = "org.nixos.T3 Code (Beta)";
+      retiredBundleIds = [
+        "org.nixos.T3 Code (Beta)"
+        "com.mitchellh.ghostty"
+      ];
       activation = host.system.activationScripts.postActivation.text;
     in
     tinycast != { }
-    # The retired T3 Code bundle ID neither stays bound nor keeps a hotkey.
-    && !(builtins.elem oldT3BundleId (tinycast.boundAppBundleIDs or [ ]))
-    && !(tinycast ? "hotkey.app.${oldT3BundleId}")
+    # Retired bundle IDs (the old T3 Code, Ghostty) neither stay bound nor keep a hotkey.
+    && lib.all (
+      bundleId:
+      !(builtins.elem bundleId (tinycast.boundAppBundleIDs or [ ]))
+      && !(tinycast ? "hotkey.app.${bundleId}")
+    ) retiredBundleIds
     # CustomUserPreferences never deletes keys, so a stale hotkey of a host migrated earlier is removed on activation.
-    && lib.hasInfix "defaults delete com.abueammar.tinycast 'hotkey.app.${oldT3BundleId}'" activation
+    && lib.all (
+      bundleId:
+      lib.hasInfix "defaults delete com.abueammar.tinycast ${lib.escapeShellArg "hotkey.app.${bundleId}"}" activation
+    ) retiredBundleIds
     # Window frames, panel state, binary values and the Quicklinks sqlite stay with the app.
     && !(lib.any (key: builtins.hasAttr key tinycast) tinycastUnmanagedKeys)
     && !(lib.any (key: lib.any (prefix: lib.hasPrefix prefix key) tinycastUnmanagedKeyPrefixes) (
@@ -805,14 +814,12 @@ in
       lspmux-unix-socket-only =
         (lspSettings.listen or null) == lspmuxSocket && (lspSettings.connect or null) == lspmuxSocket;
       carapace-no-uninstalled-bridge = !(lib.hasInfix "inshellisense" (builtins.readFile ../zsh/zshrc));
-      # Agents run in T3 Code, so Herdr stays a terminal UI with no agent skill, hook, plugin, or herdr-core.
-      herdr-terminal-ui-only =
-        builtins.elem "herdr" homeNames
-        && !(builtins.elem "herdr-core" homeNames)
-        && !(home.programs.agent-harness.skills ? herdr)
-        && builtins.attrNames home.programs.agent-harness.hooks == [ ]
-        && !(home.home.activation ? herdrPlugins)
-        && !(lib.any (lib.hasPrefix ".config/herdr/plugins/") (builtins.attrNames home.home.file));
+      # Herdr is gone with its integrations; agents run in T3 Code and get no external hooks.
+      herdr-removed =
+        !(builtins.elem "herdr" homeNames)
+        && !(home.home.activation ? herdrConfigReload)
+        && !(home.home.file ? ".config/herdr/config.toml")
+        && builtins.attrNames home.programs.agent-harness.hooks == [ ];
       # Sandboxed agents cannot write ~/.local/state/nvim, so Neovim would drop nvim.log in the workspace.
       agent-nvim-log-in-writable-state =
         let
@@ -874,10 +881,8 @@ in
             "agy"
             "claude-code"
             "codex"
-            "herdr"
           ]
         ) homeNames == [
-          "herdr"
           "agy"
           "claude-code"
           "codex"
@@ -983,9 +988,9 @@ in
       tinycast-t3-code-hotkey =
         tinycastDeclaresAppHotkey mbp "org.nixos.t3code-desktop" 38
         && tinycastDeclaresAppHotkey mba "org.nixos.t3code-desktop" 38;
-      tinycast-ghostty-hotkey =
-        tinycastDeclaresAppHotkey mbp "com.mitchellh.ghostty" 40
-        && tinycastDeclaresAppHotkey mba "com.mitchellh.ghostty" 40;
+      tinycast-rex-hotkey =
+        tinycastDeclaresAppHotkey mbp "com.superlogical.rex" 40
+        && tinycastDeclaresAppHotkey mba "com.superlogical.rex" 40;
       tinycast-manages-stable-settings-only =
         tinycastManagesStableSettingsOnly mbp && tinycastManagesStableSettingsOnly mba;
       rex-manages-stable-settings-only =
