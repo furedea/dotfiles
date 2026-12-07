@@ -46,7 +46,7 @@ def test_nix_changes_select_configuration_and_packaged_runtime_contracts(
     [
         ("bash/.bashrc", {"configuration.bats"}),
         ("zsh/zshrc", {"configuration.bats"}),
-        ("nvim/init.lua", {"test_nvim_plugin_lock.py"}),
+        ("nvim/init.lua", {"filetype.bats", "test_nvim_plugin_lock.py"}),
         ("nvim/lazy-lock.json", {"test_nvim_plugin_lock.py"}),
         (".gitignore", {"test_nvim_plugin_lock.py"}),
         ("git/ignore", {"test_nvim_plugin_lock.py"}),

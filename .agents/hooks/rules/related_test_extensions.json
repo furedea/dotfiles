@@ -36,6 +36,7 @@
     "tests/zsh/startup.bats"
   ],
   "nvim/init.lua": [
+    "tests/nvim/filetype.bats",
     "tests/nvim/test_nvim_plugin_lock.py"
   ],
   "nvim/lazy-lock.json": [
