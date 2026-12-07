@@ -121,11 +121,12 @@ let
       retiredBundleIds = [
         "org.nixos.T3 Code (Beta)"
         "com.mitchellh.ghostty"
+        "com.openai.codex"
       ];
       activation = host.system.activationScripts.postActivation.text;
     in
     tinycast != { }
-    # Retired bundle IDs (the old T3 Code, Ghostty) neither stay bound nor keep a hotkey.
+    # Retired bundle IDs (the old T3 Code, Ghostty, Codex) neither stay bound nor keep a hotkey.
     && lib.all (
       bundleId:
       !(builtins.elem bundleId (tinycast.boundAppBundleIDs or [ ]))

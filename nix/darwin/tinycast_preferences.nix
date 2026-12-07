@@ -21,7 +21,6 @@ let
     (app "org.nixos.t3code-desktop" 38) # J
     (app "com.superlogical.rex" 40) # K
     (app "com.1password.1password" 35) # P
-    (app "com.openai.codex" 32) # U
     (app "com.apple.finder" 3) # F
     (app "com.tinyspeck.slackmacgap" 1) # S
     (app "net.sourceforge.skim-app.skim" 37) # L
@@ -145,5 +144,6 @@ in
   retiredKeys = [
     "hotkey.app.org.nixos.T3 Code (Beta)"
     "hotkey.app.com.mitchellh.ghostty"
+    "hotkey.app.com.openai.codex"
   ];
 }
