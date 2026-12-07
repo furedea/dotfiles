@@ -29,7 +29,7 @@ lint = [
   "ruff==0.17.6",
 ]
 typecheck = [
-  "ty==0.0.108",
+  "ty==0.0.114",
 ]
 test = [
   "pytest==9.2.0",
