@@ -838,6 +838,7 @@ in
           "gh-stack"
           "gh-dash"
         ];
+      mosh-removed = !(builtins.elem "mosh" homeNames);
       neovim-nix-managed-plugin-loader = names home.programs.neovim.plugins == [ "lazy.nvim" ];
       yazi-bats-icon =
         (home.programs.yazi.theme.icon.prepend_exts or [ ]) == [

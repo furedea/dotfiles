@@ -269,7 +269,6 @@ in
       ghq
       gitWtPackage
       just
-      mosh
       repoCommand
       rootsPackage
       terminalBrowserPackage
