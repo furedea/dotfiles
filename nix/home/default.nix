@@ -69,17 +69,18 @@ let
   lspmuxSocket = "${config.home.homeDirectory}/Library/Application Support/lspmux/lspmux.sock";
   nvimLogFile = "${config.xdg.stateHome}/agent-harness/nvim.log";
   # Agents run gh from this config dir with a one-hour GitHub App token; GH_CONFIG_DIR below points here.
+  # It reads public repositories only; every GitHub write and private read goes through the Gateway.
   agentGithubToken = {
     appId = 5354507;
     privateKeyPath = "${config.home.homeDirectory}/.ssh/github_app.pem";
     configDir = "${config.home.homeDirectory}/.config/agent-harness/gh";
-    # What agents use gh and git for: CI runs, pushes, Issues, PRs. New App permissions stay out until listed here.
+    # What agents read with gh and git: CI runs, code, Issues, PRs. New App permissions stay out until listed here.
     permissions = [
       "actions=read"
-      "contents=write"
-      "issues=write"
+      "contents=read"
+      "issues=read"
       "metadata=read"
-      "pull_requests=write"
+      "pull_requests=read"
     ];
     # Each run mints a fresh token, so a quarter hour leaves three retries before the current one expires.
     intervalSecs = 15 * 60;
@@ -97,9 +98,9 @@ let
   githubGatewayConfigFile = "agent-platform/github-gateway.json";
   githubGatewayToken = {
     inherit (agentGithubToken) appId privateKeyPath intervalSecs;
-    # The agents' gh token keeps the same set until Stage 4 makes it read-only and moves writes here.
+    # What the Gateway does for agents: CI reruns, pushes, Issues, PRs.
     permissions = [
-      "actions=read"
+      "actions=write"
       "contents=write"
       "issues=write"
       "metadata=read"
@@ -705,6 +706,7 @@ in
       config = {
         ProgramArguments = [
           "${mintGithubAppToken}"
+          "--public-only"
           (toString agentGithubToken.appId)
           agentGithubToken.privateKeyPath
           agentGithubToken.configDir

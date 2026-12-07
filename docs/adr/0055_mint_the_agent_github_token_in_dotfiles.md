@@ -26,10 +26,11 @@ configuration already ships, without a new dependency or a frozen agent-harness.
     replaces `hosts.yml` atomically with mode 0600, keeping the current one on any failure.
 - A launchd agent on both Macs runs it at load and every 15 minutes, minting a fresh token each
     time instead of tracking expiry, so a missed or failed run still leaves a valid token.
-- Each token asks for an explicit permission list (today the App's five: `actions:read`,
-    `contents:write`, `issues:write`, `metadata:read`, `pull_requests:write`), so a permission
-    later added to the App does not reach agents until dotfiles lists it. Repositories are not
-    narrowed: the installation covers all of the owner's repositories and agents work across them.
+- Each token asks for an explicit permission list (today `actions`, `contents`, `issues`,
+    `metadata`, and `pull_requests`, all read), so a permission later added to the App does not
+    reach agents until dotfiles lists it. The token covers only the installation's public
+    repositories (`--public-only`): agents write to GitHub and read private repositories only
+    through the GitHub Gateway (furedea/agent-config#291), whose own token the same script mints.
 - Each run keeps the `hosts.yml` it replaces as `hosts.previous.yml` (mode 0600, same directory,
     replaced atomically). After the new `hosts.yml` is in place, the token `hosts.previous.yml`
     held, minted two runs ago, is revoked with itself (`DELETE /installation/token`), so at most two
@@ -53,5 +54,8 @@ configuration already ships, without a new dependency or a frozen agent-harness.
     cutting off long `gh` processes.
 - Bad, because GitHub sees four mint and four revoke requests an hour per Mac instead of about
     one mint.
+- Bad, because a run whose public repository listing fails, or finds none, mints nothing rather
+    than a token for every repository, so the agents' `gh` stops working within the hour unless a later
+    run succeeds; only `~/Library/Logs/agent-github-token.log` says why.
 - Bad, because the gh config dir keeps the `agent-harness` name, which no longer owns it; renaming
     it needs a coordinated change with agent-config.

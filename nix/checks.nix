@@ -627,14 +627,15 @@ in
             host.launchd.agents.agent-github-token.enable
             &&
               builtins.tail job.ProgramArguments == [
+                "--public-only"
                 "5354507"
                 "${host.home.homeDirectory}/.ssh/github_app.pem"
                 ghConfigDir
                 "actions=read"
-                "contents=write"
-                "issues=write"
+                "contents=read"
+                "issues=read"
                 "metadata=read"
-                "pull_requests=write"
+                "pull_requests=read"
               ]
             && job.RunAtLoad
           )
@@ -642,10 +643,14 @@ in
             mbpHome
             mbaHome
           ];
+      # Agents write to GitHub only through the Gateway, so no permission of their gh token can write.
+      agent-github-token-read-only = builtins.all (
+        argument: !(lib.hasInfix "=" argument) || lib.hasSuffix "=read" argument
+      ) (agentGithubTokenJob home).ProgramArguments;
       # Installation tokens live one hour; each run mints a new one, so several runs fit in that hour.
       agent-github-token-refreshes-within-lifetime =
         (agentGithubTokenJob home).StartInterval * 3 < 60 * 60;
-      # The Gateway's write token has its own job and file; the agents' gh token job stays as it is.
+      # The Gateway alone holds the write token, in its own job and file, with every write agents need.
       github-gateway-token-job-on-both =
         builtins.all
           (
@@ -661,7 +666,7 @@ in
                 "5354507"
                 "${host.home.homeDirectory}/.ssh/github_app.pem"
                 (gatewayStateDir host)
-                "actions=read"
+                "actions=write"
                 "contents=write"
                 "issues=write"
                 "metadata=read"
