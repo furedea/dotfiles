@@ -181,17 +181,19 @@ Codex, and pi. The
 that source for each provider.
 
 Agents run `gh` as a GitHub App, not as the owner. The `agent-github-token` launchd
-agent mints a one-hour installation token with a fixed permission list every 15 minutes, revoking the one from two runs ago, into
+agent mints a one-hour installation token with a fixed read-only permission list for the App's public
+repositories every 15 minutes, revoking the one from two runs ago, into
 `~/.config/agent-harness/gh`, the directory dotfiles sets as `GH_CONFIG_DIR` for Claude Code and Codex
 ([ADR-0055](docs/adr/0055_mint_the_agent_github_token_in_dotfiles.md)); its log is
 `~/Library/Logs/agent-github-token.log`.
 
-The GitHub Gateway of [agent-platform](https://github.com/furedea/agent-platform) is being wired in
-beside that token ([furedea/agent-config#291](https://github.com/furedea/agent-config/issues/291)).
+Every GitHub write and private repository read goes through the GitHub Gateway of
+[agent-platform](https://github.com/furedea/agent-platform)
+([furedea/agent-config#291](https://github.com/furedea/agent-config/issues/291)).
 The `github-gateway` launchd agent serves it on `~/.local/state/agent-platform/run/github-gateway.sock`,
 which `GITHUB_GATEWAY_SOCKET` names for `gh-gw` in shells, Claude Code, Codex, and the T3 server. The
-`github-gateway-token` launchd agent mints the Gateway's own write token into
-`~/.local/state/agent-platform/gateway/token` every 15 minutes. Their logs are
+`github-gateway-token` launchd agent mints the Gateway's own write token, the only one on the machine,
+into `~/.local/state/agent-platform/gateway/token` every 15 minutes. Their logs are
 `~/Library/Logs/github-gateway.log` and `~/Library/Logs/github-gateway-token.log`.
 
 pi and dsh have no sandbox of their own, so the `pi` and `dsh` on PATH are launchers that run the
