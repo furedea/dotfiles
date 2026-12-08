@@ -224,9 +224,11 @@ let
   '';
   # agy is closed source; only its acp subcommand (T3 Code's entry point) accepts --disable_telemetry.
   # The script also restores the user's permissions and hooks in the profile T3 Code passes to acp.
+  # agy settings carry no environment, so gh's read-only config dir is exported here.
   telemetryFreeAntigravity = pkgs.writeShellScriptBin "agy" ''
     AGY_BIN=${antigravityCliPackage}/bin/agy
     JQ_BIN=${lib.getExe pkgs.jq}
+    export GH_CONFIG_DIR=${agentGithubToken.configDir}
     ${builtins.readFile ../../scripts/agy/run_agy.sh}
   '';
 in

@@ -376,7 +376,7 @@ let
       touch "$out"
     '';
   nvimLogFile = "${home.xdg.stateHome}/agent-harness/nvim.log";
-  # Agents keep the gh config dir they had under agent-harness; dotfiles sets GH_CONFIG_DIR to it for Claude and Codex.
+  # Agents keep the gh config dir they had under agent-harness; dotfiles sets GH_CONFIG_DIR to it for Claude, Codex and Antigravity.
   ghConfigDir = "${home.home.homeDirectory}/.config/agent-harness/gh";
   agentGithubTokenJob = host: host.launchd.agents.agent-github-token.config;
   gatewayStateDir = host: "${host.xdg.stateHome}/agent-platform/gateway";
@@ -577,6 +577,8 @@ in
         && (claudeEnv.GH_CONFIG_DIR or null) == ghConfigDir;
       agent-codex-env-managed-paths =
         (codexEnv.NVIM_LOG_FILE or null) == nvimLogFile && (codexEnv.GH_CONFIG_DIR or null) == ghConfigDir;
+      # agy settings carry no environment, so its wrapper exports the read-only gh config dir.
+      agent-antigravity-env-managed-paths = lib.hasInfix "export GH_CONFIG_DIR=${ghConfigDir}\n" antigravityWrapperText;
       # Every rendered provider with a read-deny surface keeps the App key out of agents' reach.
       github-app-key-covers-every-rendered-provider =
         builtins.attrNames (
