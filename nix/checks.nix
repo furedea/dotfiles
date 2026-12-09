@@ -979,6 +979,12 @@ in
         lib.hasInfix "/releases/download/rust-v${codexPackage.version}/" codexPackage.src.url
         && homeCodex.outPath == codexPackage.outPath;
       no-unguarded-agent-packages = !(builtins.elem "opencode" homeNames);
+      # The editor formats with the dprint config treefmt checks commits with.
+      editor-dprint-config-from-treefmt =
+        toString home.home.file."dprint.json".source == (import ./lint_tools.nix {
+          inherit lib pkgs;
+          inherit (inputs) treefmt-config;
+        }).dprintConfig;
       # lefthook before 2.1.6 runs hook commands under a pty, which agent sandboxes deny.
       sandbox-compatible-git-hooks =
         let

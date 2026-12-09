@@ -9,6 +9,7 @@
   agent-harness,
   agent-config,
   agent-platform,
+  treefmt-config,
   system,
   enableT3Service,
   enableAtuinServer,
@@ -26,7 +27,7 @@ let
   terminalBrowserPackage = pkgs.callPackage ../packages/terminal_browser.nix { };
   nodejsPackage = unstable.nodejs_24;
   uvPackage = unstable.uv;
-  lintTools = import ../lint_tools.nix { inherit pkgs unstable; };
+  lintTools = import ../lint_tools.nix { inherit lib pkgs treefmt-config; };
   codexPackage = pkgs.callPackage ../packages/codex.nix { };
   claudePackage = llm-agents.packages.${system}.claude-code;
   antigravityCliPackage = llm-agents.packages.${system}.antigravity-cli;
@@ -345,112 +346,118 @@ in
     stateVersion = "25.11";
   };
 
-  home.packages =
-    with pkgs;
-    [
-      # Shell and environment
-      carapace
-      direnv
-      starship
-      zoxide
-      zsh-abbr
-      zsh-autosuggestions
-      zsh-completions
-      zsh-fast-syntax-highlighting
+  home.packages = with pkgs; [
+    # Shell and environment
+    carapace
+    direnv
+    starship
+    zoxide
+    zsh-abbr
+    zsh-autosuggestions
+    zsh-completions
+    zsh-fast-syntax-highlighting
 
-      # Files and search
-      bat
-      dust
-      eza
-      fd
-      fzf
-      ripgrep
+    # Files and search
+    bat
+    dust
+    eza
+    fd
+    fzf
+    ripgrep
 
-      # Editors
-      tree-sitter
+    # Editors
+    tree-sitter
 
-      # Developer workflow
-      ghq
-      harnessDoctorPackage
-      gitWtPackage
-      just
-      repoCommand
-      rootsPackage
-      terminalBrowserPackage
-      unstable._1password-cli
+    # Developer workflow
+    ghq
+    harnessDoctorPackage
+    gitWtPackage
+    just
+    repoCommand
+    rootsPackage
+    terminalBrowserPackage
+    unstable._1password-cli
 
-      # Code quality
-      actionlint
-      ast-grep
-      jevLintPackage
-      zizmor
-      commitlint
-      unstable.lefthook
-      ls-lint
+    # Code quality
+    actionlint
+    ast-grep
+    jevLintPackage
+    zizmor
+    commitlint
+    unstable.lefthook
+    ls-lint
 
-      # Content and media
-      esaCliPackage
-      ffmpeg
+    # Content and media
+    esaCliPackage
+    ffmpeg
 
-      # AI coding agents
-      agentBrowserPackage
-      agentDesktopPackage
-      telemetryFreeAntigravity
-      claudePackage
-      sandboxedDsh
-      codexPackage
-      sandboxedFreehand
-      agentPlatformPackages.gh-gw
-      sandboxedPi
-      unstable.sandbox-runtime
-      t3codePackage
-      t3codeDesktopPackage
+    # AI coding agents
+    agentBrowserPackage
+    agentDesktopPackage
+    telemetryFreeAntigravity
+    claudePackage
+    sandboxedDsh
+    codexPackage
+    sandboxedFreehand
+    agentPlatformPackages.gh-gw
+    sandboxedPi
+    unstable.sandbox-runtime
+    t3codePackage
+    t3codeDesktopPackage
 
-      # Nix tooling
-      deadnix
-      home-manager
-      nixd
-      nixfmt
-      statix
-      vulnix
+    # Nix tooling
+    deadnix
+    home-manager
+    nixd
+    nixfmt
+    statix
+    vulnix
 
-      # Shell tooling
-      bash-language-server
-      bats
+    # Shell tooling
+    bash-language-server
+    bats
 
-      # Python tooling
-      pythonPackage
+    # Python tooling
+    pythonPackage
 
-      # Rust tooling
-      cargo
-      clippy
-      lspmux
-      rustc
-      rustfmt
+    # Rust tooling
+    cargo
+    clippy
+    lspmux
+    rustc
+    rustfmt
 
-      # TypeScript tooling
-      ni
-      nodejsPackage
-      unstable.oxfmt
-      unstable.oxlint
-      pnpm
-      unstable.tsgolint
-      typescript
-      typescript-language-server
+    # TypeScript tooling
+    ni
+    nodejsPackage
+    unstable.oxfmt
+    unstable.oxlint
+    pnpm
+    unstable.tsgolint
+    typescript
+    typescript-language-server
 
-      # Lua tooling
-      lua-language-server
+    # Lua tooling
+    lua-language-server
 
-      # LaTeX tooling
-      ltex-ls
-      tex-fmt
-      texlab
+    # LaTeX tooling
+    ltex-ls
+    tex-fmt
+    texlab
 
-      # Apple development
-      unstable.xcodes
-    ]
-    # Format and lint tools shared with the dev shell used by CI.
-    ++ lintTools;
+    # Apple development
+    unstable.xcodes
+
+    # Formatters and linters the editor and the agent hooks run one file at a time; treefmt
+    # runs the same nixpkgs versions in the dev shell, except dprint: before 0.65 it leaves a file
+    # outside the config's directory unformatted, which is every buffer formatted with ~/dprint.json.
+    autocorrect
+    unstable.dprint
+    selene
+    shellcheck
+    shfmt
+    stylua
+  ];
 
   # omlx runs as a Homebrew launchd service, which does not inherit the shell environment;
   # `brew services` reads this file when it starts the service. Homebrew looks under
@@ -1122,7 +1129,7 @@ in
     ".vimrc".source = link "vim/.vimrc";
 
     # dprint (global formatter config — dprint looks for ~/dprint.json by default)
-    "dprint.json".source = link "dprint.json";
+    "dprint.json".source = lintTools.dprintConfig;
 
     # EditorConfig (global fallback for projects without their own)
     ".editorconfig".source = link ".editorconfig";

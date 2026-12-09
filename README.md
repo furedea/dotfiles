@@ -20,7 +20,9 @@ The primary outputs are:
 - `darwinConfigurations.mba`: the complete MacBook Air configuration
 - `homeConfigurations."kaito@mbp"` and `homeConfigurations."kaito@mba"`: each
     host's user environment for faster iteration
-- `devShells.<system>.default`: commitlint and lefthook for repository work
+- `formatter.<system>`: treefmt with this repository's formatters and linters
+- `devShells.<system>.default`: treefmt, prek, commitlint, and the test tools for
+    repository work
 
 The repository currently assumes:
 
@@ -255,11 +257,12 @@ The following repository sources are linked directly into the home directory:
 | `ghostty/config`           | `~/.config/ghostty/config`           |
 | `zed/settings.json`        | `~/.config/zed/settings.json`        |
 | `karabiner/karabiner.json` | `~/.config/karabiner/karabiner.json` |
-| `dprint.json`              | `~/dprint.json`                      |
 | `.editorconfig`            | `~/.editorconfig`                    |
 
 `zsh/zshrc` and `zsh/zshenv` are copied into the Nix store and linked to `~/.zshrc` and
-`~/.zshenv`, so edits to them take effect only after activation.
+`~/.zshenv`, so edits to them take effect only after activation. `~/dprint.json`
+is generated from treefmt-config's `docs` module, so editors format JSON, TOML,
+and Markdown as the commit gate checks them.
 
 Git, GitHub CLI, Lazygit, Atuin, Yazi, Zsh plugin paths, and rendered agent files
 are generated from Home Manager modules rather than linked from similarly named
@@ -386,10 +389,14 @@ The verification hook is documented in agent-config's
 pytest spreads tests across all CPU cores through pytest-xdist by default; pass
 `-n 0` when a debugging option such as `-s` or `--pdb` needs a single process.
 
-Lefthook runs the pre-commit format and lint checks for changed files:
+The dev shell installs the [prek](https://github.com/j178/prek) hooks in
+[`prek.toml`](prek.toml). The pre-commit hook checks every file with
+`treefmt --fail-on-change`, then runs ty and deptry through uv; the commit-msg
+hook runs commitlint. Run the hooks or the formatter by hand with:
 
 ```sh
-lefthook run pre-commit
+prek run --all-files
+nix fmt
 ```
 
 Run the executable specifications directly with:
@@ -407,13 +414,12 @@ comment stating why. Put such tests in their own file (for example
 `bats --recursive --filter-tags '!macos' tests`, so an untagged file must pass on
 Linux, while `bats --recursive tests` on a Mac runs everything.
 
-CI checks shell integration with Bats and checks Python automation with Ruff, ty,
-and pytest.
-CI checks all tracked `.sh` files with ShellCheck and shfmt, failing if no scripts
-are selected. Zsh files are not passed to these Bash checks. CI checks Lua with
-Selene and StyLua, checks Nix with Statix, deadnix, and nixfmt, checks JSON/TOML/Markdown
-with dprint, and lints prose with AutoCorrect. GitHub Actions are also checked
-with actionlint, zizmor, and CodeQL.
+Formatting and the linters that need no installed dependencies come from the
+`base`, `docs`, `shell`, `python`, and `lua` modules of
+[furedea/treefmt-config](https://github.com/furedea/treefmt-config), assembled in
+[`nix/lint_tools.nix`](nix/lint_tools.nix). `nix flake check` fails when a
+tracked file is not formatted or a linter reports it. CI runs that check, the
+Bats and pytest suites, ty, deptry, and zizmor's online audits.
 
 dprint owns JSON, TOML, and Markdown. Markdown uses `listIndentKind:
 pythonMarkdown` so nested lists are indented by four spaces, matching the
