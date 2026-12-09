@@ -388,8 +388,10 @@ Shared pytest fixtures live in `tests/conftest.py` and importable test support i
 
 The verification hook is documented in agent-config's
 [DESIGN](https://github.com/furedea/agent-config/blob/main/docs/DESIGN.md#verification).
-pytest spreads tests across all CPU cores through pytest-xdist by default; pass
-`-n 0` when a debugging option such as `-s` or `--pdb` needs a single process.
+pytest spreads tests across pytest-xdist workers by default; shells and agents
+set `PYTEST_XDIST_AUTO_NUM_WORKERS` ([`nix/pytest_workers.nix`](nix/pytest_workers.nix))
+so that parallel agent lanes stay within the cores. Pass `-n 0` when a debugging
+option such as `-s` or `--pdb` needs a single process.
 
 The dev shell installs the [prek](https://github.com/j178/prek) hooks in
 [`prek.toml`](prek.toml). The pre-commit hook checks every file with
