@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Executable specifications for the launcher that runs pi and dsh, with every child process, inside srt.
+# Executable specifications for the launcher that runs pi, dsh, and Freehand, with every child process, inside srt.
 
 bats_require_minimum_version 1.5.0
 
@@ -267,7 +267,7 @@ setup() {
 # The policy the Nix module declares, as the check passes it in; unset outside that check.
 @test "the declared policies are accepted" {
   [[ -n "${DECLARED_POLICY_PI:-}" ]] || skip "no declared policy was given"
-  for declared in "$DECLARED_POLICY_PI" "$DECLARED_POLICY_DSH"; do
+  for declared in "$DECLARED_POLICY_PI" "$DECLARED_POLICY_DSH" "$DECLARED_POLICY_FREEHAND"; do
     POLICY="$declared"
     rm -f "$FAKE_LOG_DIR/settings.json"
 

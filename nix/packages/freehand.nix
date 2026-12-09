@@ -1,0 +1,56 @@
+{
+  lib,
+  fetchFromGitHub,
+  python3Packages,
+  versionCheckHook,
+}:
+let
+  # Freehand requires anthropic>=1.13,<2: SDK 2.x changes API-key authentication, and Anthropic-compatible
+  # endpoints still need the x-api-key header (Freehand 0.1.2 changelog). nixpkgs-unstable carries 2.x, so pin
+  # the newest 1.x, the release Freehand's own installer (`uv tool install`) resolves. Its dependencies match 2.x.
+  anthropic = python3Packages.anthropic.overridePythonAttrs {
+    version = "1.17.0";
+    src = fetchFromGitHub {
+      owner = "anthropics";
+      repo = "anthropic-sdk-python";
+      tag = "v1.17.0";
+      hash = "sha256-A4MOxZKCsc9LFiVDH1pL6ejDchOopJ4jHQiZQAwfbVU=";
+    };
+  };
+in
+python3Packages.buildPythonApplication (finalAttrs: {
+  pname = "freehand-ai";
+  version = "0.1.4";
+  pyproject = true;
+
+  src = fetchFromGitHub {
+    owner = "microsoft";
+    repo = "FreeHand";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-ksJ6s9HQshDNuz0rBtY/h3KhpDfGWm7uMWicz4s9T2o=";
+  };
+
+  build-system = [ python3Packages.setuptools ];
+
+  dependencies = [
+    anthropic
+    python3Packages.prompt-toolkit
+    python3Packages.rich
+  ];
+
+  pythonImportsCheck = [
+    "anthropic"
+    "freehand.cli"
+  ];
+
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
+
+  meta = {
+    description = "Agent harness that leaves the decisions to the model";
+    homepage = "https://github.com/microsoft/FreeHand";
+    changelog = "https://github.com/microsoft/FreeHand/blob/v${finalAttrs.version}/CHANGELOG.md";
+    license = lib.licenses.mit;
+    mainProgram = "freehand";
+  };
+})

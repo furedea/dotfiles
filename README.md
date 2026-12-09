@@ -159,7 +159,7 @@ The cask list in `nix/darwin/default.nix` is authoritative.
     zoxide, ghq, roots, git-wt, fzf, eza, bat, fd, ripgrep, and Yazi
 - Git, Delta, GitHub CLI, Lazygit, Neovim, Tree-sitter, and Vim configuration
 - Nix, Bash, Python, Rust, TypeScript, Lua, LaTeX, formatting, and linting tools
-- Claude Code, Codex, and pi
+- Claude Code, Codex, pi, and Freehand
 - `programs.git`, `programs.delta`, `programs.gh`, `programs.lazygit`,
     `programs.direnv`, `programs.atuin`, `programs.agent-harness`, and
     `programs.yazi`
@@ -219,8 +219,8 @@ paths. The token jobs run through `scripts/harness-doctor/record_success.sh`, wh
 `jobs/` there. A stale stamp gets two minutes to refresh before it counts, since launchd starts the
 runs missed in sleep beside the doctor. The doctor's own output goes to `~/Library/Logs/harness-doctor.log`.
 
-pi and dsh have no sandbox of their own, so the `pi` and `dsh` on PATH are launchers that run the
-whole agent, with its tools, hooks, and child processes, inside srt. The policy comes from the
+pi, dsh, and Freehand have no sandbox of their own, so the `pi`, `dsh`, and `freehand` on PATH are
+launchers that run the whole agent, with its tools, hooks, and child processes, inside srt. The policy comes from the
 `sandbox` section of agent-config's Claude settings, plus unreadable `gh` logins, a Gateway state
 directory they can neither read nor write, a socket directory they can only connect into, each agent's own
 state directory, and the model APIs; a policy that lacks a required protection stops the launch

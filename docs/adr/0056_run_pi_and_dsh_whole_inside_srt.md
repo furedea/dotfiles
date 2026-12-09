@@ -1,8 +1,9 @@
-# ADR-0056: Run pi and dsh whole inside srt
+# ADR-0056: Run pi, dsh, and Freehand whole inside srt
 
 ## Context and Problem Statement
 
-pi and dsh bring no OS sandbox of their own. Started as they were, they could read `~/.ssh` (the
+pi, dsh, and Freehand bring no OS sandbox of their own; Freehand has no approval prompt either.
+Started as they were, they could read `~/.ssh` (the
 GitHub App key included), the owner's `gh` login, and the agent token, and could rewrite
 `.git/hooks` and `.git/config`. The earlier design wrapped only the Bash tool in srt and guarded
 file tools separately with hooks (furedea/agent-harness#221). Path checks in hooks never ran out
@@ -28,7 +29,7 @@ hooks, and children alike, which the shell-tool-only design cannot, and srt alre
 Seatbelt rules, the network proxy, and the mandatory `.git/hooks` and `.git/config` denies. dsh
 has little internal documentation, so wrapping it whole is the only method used for it.
 
-- `pi` and `dsh` on PATH are launchers (`nix/sandboxed_agent.nix`,
+- `pi`, `dsh`, and `freehand` on PATH are launchers (`nix/sandboxed_agent.nix`,
     `scripts/sandbox/run_sandboxed_agent.sh`, and the Git protections in
     `scripts/sandbox/git_exact_denies.sh`) that run the real binary under the pinned nixpkgs
     srt, which is 0.0.83. nixpkgs' 0.0.52 cannot protect the contents of a directory with
@@ -37,9 +38,11 @@ has little internal documentation, so wrapping it whole is the only method used 
     agent-config's Claude settings at Nix evaluation time, the source Claude, Codex, and
     Antigravity are built from. The launchers add what only they need: `~/.config/gh` and
     `~/.config/agent-harness/gh` are unreadable, each agent's own state directory (`~/.pi`,
-    `~/.dsh`) is writable except what agent-harness deploys there (hook manifest, hook bridge,
-    instructions, skills, the dsh profile `package.json` that registers the bridge), and the model
-    APIs are reachable.
+    `~/.dsh`, `~/.freehand`) is writable except what agent-harness deploys there (hook manifest, hook
+    bridge, instructions, skills, the dsh profile `package.json` that registers the bridge), and the
+    model APIs are reachable. agent-harness has no Freehand provider, so nothing under `~/.freehand`
+    is write-denied; `nix/checks.nix` requires deployed paths exactly for the agents agent-harness
+    has a provider for.
 - At launch the script adds the launch directory and the Git common directory to the write roots.
     In a linked worktree the common directory is the primary checkout's `.git`, which holds the
     commits. Its `hooks`, `config`, `config.worktree`, and `worktrees/*/config.worktree` stay
@@ -97,29 +100,29 @@ has little internal documentation, so wrapping it whole is the only method used 
     directory becomes a write root: `~/.ssh` would take `authorized_keys`, and `~/.config` the
     `gh` login. srt 0.0.83 already refuses a malformed settings file instead of running with its
     defaults; the script's check also rejects a well-formed policy that dropped a protection.
-- Starting pi or dsh from inside an srt sandbox (a subagent that runs the binary by name) is
+- Starting a sandboxed agent from inside an srt sandbox (a subagent that runs the binary by name) is
     refused with a message, because a second srt cannot be applied there on macOS.
 - The launcher execs srt after opening the settings through a descriptor and removing the file, so
     it adds no process between the caller and the agent: signals reach srt directly and nothing is
     left in the temp directory.
-- Model credentials such as `~/.pi/agent/auth.json` stay readable: the agent itself reads them.
+- Model credentials such as `~/.pi/agent/auth.json` and `~/.freehand/auth.json` stay readable: the agent itself reads them.
 
 ### Consequences
 
 - Good, because the agent, its tools, its hooks, and their children share one boundary, and no
     hook path check stands between a file tool and the disk.
-- Good, because the lists have one source, and `nix/checks.nix` fails when pi or dsh drifts from
+- Good, because the lists have one source, and `nix/checks.nix` fails when a sandboxed agent drifts from
     it or loses a required protection.
 - Bad, because the gh login that agents use for pushes lives in the denied directory, so a push
-    over HTTPS from inside pi or dsh has no token until the GitHub gateway (furedea/agent-config#291)
+    over HTTPS from inside a sandboxed agent has no token until the GitHub gateway (furedea/agent-config#291)
     takes that role; SSH remotes are blocked by the `~/.ssh` read-deny.
 - Bad, because enforcement is verified only on a macOS host outside any other sandbox; the Nix
     checks run the launcher against a fake srt.
-- Bad, because the model API hosts are a list kept in dotfiles, and a provider added to pi or dsh
+- Bad, because the model API hosts are a list kept in dotfiles, and a provider added to a sandboxed agent
     needs its host added there.
-- Bad, because the boundary exists only when pi or dsh starts through the launcher on PATH. A tool
+- Bad, because the boundary exists only when a sandboxed agent starts through the launcher on PATH. A tool
     that runs the store binary by its absolute path, as an app that spawns agents might, runs
-    unsandboxed, and the agent's own extensions and settings under `~/.pi` stay writable, so
-    anything an agent persists there is loaded by such a run.
+    unsandboxed, and the agent's own extensions, settings, and hooks under `~/.pi` and `~/.freehand`
+    stay writable, so anything an agent persists there is loaded by such a run.
 - Bad, because each launch inspects the repository (the index, the Git directory with `find`, and
     the configuration) before srt starts, which costs time in a very large repository.
