@@ -594,6 +594,8 @@ in
         CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1";
       }
       // telemetryOptOuts;
+      # Keep Claude-drafted feedback off even if the env opt-outs above are ever dropped; it spends tokens locally.
+      claude.settings.feedbackDrafts = "off";
       codex.settings = {
         shell_environment_policy.set = {
           NVIM_LOG_FILE = nvimLogFile;
