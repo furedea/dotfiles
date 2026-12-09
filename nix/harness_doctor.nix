@@ -18,6 +18,13 @@ rec {
       (successFile job)
     ]
     ++ programArguments;
+  # Asks Spotlight whether it indexes a folder the user keeps out through Search Privacy. timeout is
+  # pinned because not every macOS ships one; mdfind comes from /usr/bin on the doctor's PATH.
+  spotlightExcluded = pkgs.writeShellApplication {
+    name = "spotlight_excluded";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = builtins.readFile ../scripts/harness-doctor/spotlight_excluded.sh;
+  };
   script = ../doctor/harness_doctor.py;
   # settings: what the script reads with --config; passthru.settingsFile lets nix/checks.nix parse it.
   package =

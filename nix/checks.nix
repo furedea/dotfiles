@@ -202,6 +202,9 @@ let
       builtins.attrNames rex
     ));
   t3SetenvAgent = host: host.home-manager.users.kaito.launchd.agents.t3-telemetry-off.config;
+  pytestWorkers = import ./pytest_workers.nix;
+  pytestWorkersSetenvAgent =
+    host: host.home-manager.users.kaito.launchd.agents.pytest-xdist-workers.config;
   t3ServicePath = lib.splitString ":" t3Service.EnvironmentVariables.PATH;
   t3ServiceState = "${mbpHome.home.homeDirectory}/.t3";
   claudePackage = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.claude-code;
@@ -405,7 +408,7 @@ let
     sys.modules["harness_doctor"] = module
     spec.loader.exec_module(module)
     names = [check.name for check in module.load_config(Path(sys.argv[2])).checks]
-    assert names == ["agent-harness-verify", "macos-bats", "t3-tools", "launchd-jobs"], names
+    assert names == ["agent-harness-verify", "macos-bats", "t3-tools", "spotlight-skips-ghq", "spotlight-skips-go", "launchd-jobs"], names
   '';
   # Only the stamp paths and wrapper are read here, so the doctor's interpreter is never evaluated.
   harnessDoctorFor =
@@ -800,6 +803,16 @@ in
       telemetry-opt-outs-in-zshenv = builtins.all (
         line: lib.hasInfix "${line}\n" (builtins.readFile ../zsh/zshenv)
       ) telemetryOptOutExports;
+      # Parallel agent lanes each run `pytest -n auto`; the cap reaches shells, agents and the T3 server.
+      pytest-xdist-workers-capped-for-agents =
+        builtins.all (env: (env.${pytestWorkers.envName} or null) == pytestWorkers.envValue) [
+          claudeEnv
+          codexEnv
+          t3Service.EnvironmentVariables
+        ]
+        && lib.hasInfix "export ${pytestWorkers.envName}=${pytestWorkers.envValue}\n" (
+          builtins.readFile ../zsh/zshenv
+        );
       codex-analytics-disabled =
         (codexSettings.analytics.enabled or true) == false
         && (codexSettings.otel.metrics_exporter or null) == "none"
@@ -922,6 +935,11 @@ in
         && !(home.programs.git.settings.tag.gpgsign or false)
         && !(home.programs.git.settings ? gpg)
         && !(home.programs.git.settings.user ? signingkey);
+      # A global fsmonitor left one daemon per repository running (71 seen) and loaded fseventsd,
+      # while `git status` takes about 10 ms without it (Issue #586).
+      git-fsmonitor-off =
+        !(home.programs.git.settings.core.fsmonitor or false)
+        && (home.programs.git.settings.core.untrackedCache or false);
       ssh-identity-creation-left-to-user = !(home.home.activation ? sshKeyGen);
       zsh-cache-after-startup-links = home.home.activation.zshCache.after == [ "linkGeneration" ];
       global-language-toolchains = hasAll [
@@ -1077,6 +1095,48 @@ in
         && tinycastDeclaresAppHotkey mba "com.superlogical.rex" 40;
       tinycast-manages-stable-settings-only =
         tinycastManagesStableSettingsOnly mbp && tinycastManagesStableSettingsOnly mba;
+      # Build outputs and agent worktrees stay out of the file index; the built-in ignores stay too.
+      tinycast-file-search-skips-dev-outputs =
+        builtins.all
+          (
+            host:
+            let
+              tinycast = tinycastPreferences host;
+            in
+            tinycast.fileSearchIgnorePatterns or [ ] == [
+              "~/.t3"
+              "target"
+              ".pnpm-store"
+              ".direnv"
+              "result"
+            ]
+            && !(tinycast ? fileSearchRemovedDefaultPatterns)
+          )
+          [
+            mbp
+            mba
+          ];
+      # Apps started from the Dock, the T3 desktop app among them, inherit launchd's environment.
+      pytest-xdist-workers-setenv-agent-on-both =
+        builtins.all
+          (
+            host:
+            let
+              agent = pytestWorkersSetenvAgent host;
+            in
+            agent.ProgramArguments == [
+              "/bin/launchctl"
+              "setenv"
+              pytestWorkers.envName
+              pytestWorkers.envValue
+            ]
+            && agent.RunAtLoad
+            && agent.KeepAlive == null
+          )
+          [
+            mbp
+            mba
+          ];
       rex-manages-stable-settings-only =
         rexManagesStableSettingsOnly mbp && rexManagesStableSettingsOnly mba;
       noninteractive-homebrew-cleanup = mbp.homebrew.onActivation.extraFlags == [ "--force" ];

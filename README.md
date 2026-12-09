@@ -209,6 +209,8 @@ into `~/.local/state/agent-platform/gateway/token` every 15 minutes. Their logs 
 | `agent-harness-verify` | `agent-harness verify` rejects the deployed files against the pinned agent-config source                                                                                      |
 | `macos-bats`           | a `macos`-tagged Bats test in this checkout fails or is skipped, or none runs                                                                                                 |
 | `t3-tools`             | agent-config's `tests/test_t3_tools.py`, from the pinned source, fails or skips against the installed `t3`                                                                    |
+| `spotlight-skips-ghq`  | Spotlight still indexes `~/ghq`: `mdfind -onlyin ~/ghq -count -name .` is not 0, fails, or runs over two minutes (fix: Search Privacy)                                        |
+| `spotlight-skips-go`   | Spotlight still indexes `~/go`: `mdfind -onlyin ~/go -count -name .` is not 0, fails, or runs over two minutes (fix: Search Privacy)                                          |
 | `launchd-jobs`         | `agent-github-token` or `github-gateway-token` has not succeeded within the token's one-hour lifetime, or `github-gateway` or (on the MacBook Pro) `t3-server` is not running |
 
 The `harness-doctor` launchd agent runs it every Monday at 10:00, or at the next wake when the Mac slept
@@ -387,8 +389,10 @@ Shared pytest fixtures live in `tests/conftest.py` and importable test support i
 
 The verification hook is documented in agent-config's
 [DESIGN](https://github.com/furedea/agent-config/blob/main/docs/DESIGN.md#verification).
-pytest spreads tests across all CPU cores through pytest-xdist by default; pass
-`-n 0` when a debugging option such as `-s` or `--pdb` needs a single process.
+pytest spreads tests across pytest-xdist workers by default; shells and agents
+set `PYTEST_XDIST_AUTO_NUM_WORKERS` ([`nix/pytest_workers.nix`](nix/pytest_workers.nix))
+so that parallel agent lanes stay within the cores. Pass `-n 0` when a debugging
+option such as `-s` or `--pdb` needs a single process.
 
 The dev shell installs the [prek](https://github.com/j178/prek) hooks in
 [`prek.toml`](prek.toml). The pre-commit hook checks every file with
@@ -440,6 +444,9 @@ After the first switch, configure as needed:
 
 - configure Night Shift, True Tone, display resolution, and Accessibility
     display options in System Settings
+- add `~/ghq` and `~/go` (the Go module cache) to System Settings > Spotlight >
+    Search Privacy; the list is SIP-protected, so Nix cannot write it, and
+    `harness-doctor` reports NG while Spotlight still indexes either folder
 
 ## Update Dependencies
 
