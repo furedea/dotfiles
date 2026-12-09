@@ -40,14 +40,6 @@ setopt complete_in_word
 export HISTSIZE=100000
 export SAVEHIST=100000
 
-# Command shadowing: replaces existing system commands with modern alternatives.
-# Cannot use abbr here because zsh-abbr blocks abbreviations matching existing
-# command names. alias is the correct tool for command shadowing.
-alias ls="eza"
-alias cat="bat --paging=never"
-alias grep="rg"
-alias find="fd"
-alias du="dust"
 if [[ ! -v CLAUDECODE && ! -v AI_AGENT ]]; then
   alias cd="j"
 fi
@@ -91,7 +83,7 @@ function gr() {
   builtin cd "$root"
 }
 
-# Abbreviations: new shortcuts that don't shadow existing commands.
+# Abbreviations expand as you type, so the command that runs is the one shown.
 # Using -S (session scope) so definitions stay in this file, not in a separate file.
 abbr --quiet -S off="pmset displaysleepnow"
 abbr --quiet -S lg="lazygit"
@@ -101,6 +93,15 @@ abbr --quiet -S lt="eza --tree --level=2"
 abbr --quiet -S arm="exec arch -arch arm64e /bin/zsh --login"
 abbr --quiet -S x64="exec arch -arch x86_64 /bin/zsh --login"
 abbr --quiet -S ob="cd ~/Library/Mobile\ Documents/iCloud\~md\~obsidian/Documents/furedea"
+# Modern replacements are abbreviations, not aliases: typing `grep` expands to a visible `rg`, while
+# scripts, agents and pasted commands keep the real command. rg and fd are not option-compatible
+# with grep and find (rg -E is --encoding), so a silent alias breaks them. --force allows a name
+# that is already a command; it still prints a notice to stdout despite --quiet (zsh-abbr 6.5.2).
+abbr --quiet --force -S ls="eza" >/dev/null
+abbr --quiet --force -S cat="bat --paging=never" >/dev/null
+abbr --quiet --force -S grep="rg" >/dev/null
+abbr --quiet --force -S find="fd" >/dev/null
+abbr --quiet --force -S du="dust" >/dev/null
 abbr --quiet -S czg="npx --yes --package czg@1.13.0 --package @commitlint/config-conventional@20.5.3 --call 'NODE_PATH=\"\$(dirname \"\$(dirname \"\$(command -v czg)\")\")\${NODE_PATH:+:\$NODE_PATH}\" czg'"
 
 eval "$(zoxide init zsh --cmd j)"

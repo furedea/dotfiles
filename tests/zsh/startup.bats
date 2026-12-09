@@ -76,6 +76,35 @@ EOF
   [ "$output" = "cd=j" ]
 }
 
+@test "interactive startup leaves grep, find, ls, cat and du as the real commands" {
+  run --separate-stderr env -u CLAUDECODE -u AI_AGENT \
+    HOME="$TEST_HOME" \
+    XDG_CACHE_HOME="$TEST_HOME/.cache" \
+    FPATH="$BATS_TEST_TMPDIR/functions" \
+    PATH="$TEST_BIN:$PATH" \
+    zsh -dfi -c "source '$REPO_ROOT/zsh/zshenv'; source '$REPO_ROOT/zsh/zshrc'; alias grep find ls cat du"
+
+  [ "$output" = "" ]
+}
+
+@test "interactive startup offers the modern tools as visible abbreviations of the commands they replace" {
+  run --separate-stderr env -u CLAUDECODE -u AI_AGENT \
+    HOME="$TEST_HOME" \
+    XDG_CACHE_HOME="$TEST_HOME/.cache" \
+    FPATH="$BATS_TEST_TMPDIR/functions" \
+    PATH="$TEST_BIN:$PATH" \
+    zsh -dfi -c "source '$REPO_ROOT/zsh/zshenv'; source '$REPO_ROOT/zsh/zshrc'"
+
+  [ "$status" -eq 0 ]
+  local _abbreviation
+  for _abbreviation in 'ls=eza' 'cat=bat --paging=never' 'grep=rg' 'find=fd' 'du=dust'; do
+    grep -Fqx -- "--quiet --force -S $_abbreviation" "$ABBR_LOG" || {
+      printf 'missing abbreviation %s in:\n%s\n' "$_abbreviation" "$(<"$ABBR_LOG")" >&2
+      return 1
+    }
+  done
+}
+
 @test "startup exports the telemetry opt-outs" {
   run --separate-stderr env -u GH_TELEMETRY -u GH_STACK_NO_UPDATE_NOTIFIER \
     -u HOMEBREW_NO_ANALYTICS -u DSH_TELEMETRY_DISABLED -u AGENT_BROWSER_NO_VERSION_CHECK \
