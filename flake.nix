@@ -35,6 +35,10 @@
         nixpkgs-unstable.follows = "nixpkgs-unstable";
       };
     };
+    treefmt-config = {
+      url = "github:furedea/treefmt-config/v0.1.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -49,6 +53,7 @@
       agent-harness,
       agent-config,
       agent-platform,
+      treefmt-config,
       ...
     }:
     let
@@ -80,6 +85,7 @@
           agent-harness
           agent-config
           agent-platform
+          treefmt-config
           system
           ;
       };
@@ -137,6 +143,21 @@
             }
           ];
         };
+      # Systems with a dev shell and a formatter; the checks run on aarch64-darwin and x86_64-linux.
+      devSystems = [
+        "aarch64-darwin"
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
+      lintToolsFor =
+        systemPkgs:
+        import ./nix/lint_tools.nix {
+          inherit (nixpkgs) lib;
+          inherit treefmt-config;
+          pkgs = systemPkgs;
+        };
+      # `nix flake check` fails when a tracked file is not formatted or a linter reports it.
+      formattingCheck = systemPkgs: { formatting = (lintToolsFor systemPkgs).treefmt.check self; };
       # `runner` builds the trivial check derivations, so it must match the
       # system that builds them; `pkgs` only supplies Darwin package metadata.
       checkSetFor =
@@ -153,9 +174,23 @@
       # Evaluation checks run on both systems so Linux CI covers the Darwin
       # configurations; checks that build Darwin binaries stay on Darwin.
       checks = {
-        ${system} = with checkSetFor pkgs; evaluation // darwinOnly;
-        x86_64-linux = (checkSetFor nixpkgs.legacyPackages.x86_64-linux).evaluation;
+        ${system} = with checkSetFor pkgs; evaluation // darwinOnly // formattingCheck pkgs;
+        x86_64-linux =
+          let
+            linuxPkgs = nixpkgs.legacyPackages.x86_64-linux;
+          in
+          (checkSetFor linuxPkgs).evaluation // formattingCheck linuxPkgs;
       };
+
+      # `nix fmt` formats the whole tree; `treefmt <file>` in the dev shell formats one file.
+      formatter = nixpkgs.lib.genAttrs devSystems (
+        sys: (lintToolsFor nixpkgs.legacyPackages.${sys}).treefmt
+      );
+
+      # The config Home Manager installs as ~/dprint.json; the esa Bats specs format with it.
+      packages = nixpkgs.lib.genAttrs devSystems (sys: {
+        dprint-config = (lintToolsFor nixpkgs.legacyPackages.${sys}).dprintConfig;
+      });
 
       darwinConfigurations = builtins.mapAttrs (_: mkDarwinConfiguration) hosts;
 
@@ -172,45 +207,42 @@
       ) hosts;
 
       # Dev shell for local work, consumed by direnv (`use flake`).
-      devShells =
-        nixpkgs.lib.genAttrs
-          [
-            "aarch64-darwin"
-            "aarch64-linux"
-            "x86_64-linux"
-          ]
-          (
-            sys:
-            let
-              shellPkgs = nixpkgs.legacyPackages.${sys};
-              shellUnstable = nixpkgs-unstable.legacyPackages.${sys};
-            in
-            {
-              default = shellPkgs.mkShell {
-                env = {
-                  UV_PYTHON_DOWNLOADS = "never";
-                  UV_PYTHON_PREFERENCE = "only-system";
-                };
-                packages = [
-                  shellPkgs.actionlint
-                  shellPkgs.bats
-                  shellPkgs.commitlint
-                  # Headless Neovim runs the esa and LSP Bats specs on Linux.
-                  shellPkgs.neovim
-                  # lefthook before 2.1.6 runs hooks under a pty, which agent sandboxes deny.
-                  shellUnstable.lefthook
-                  # Same uv and Python as the Home Manager profile; Nix owns the interpreter, uv owns dependencies.
-                  shellUnstable.uv
-                  shellUnstable.python315
-                  # The zsh Bats specs run the startup files under the pinned zsh, not the runner image's.
-                  shellPkgs.zsh
-                ]
-                ++ import ./nix/lint_tools.nix {
-                  pkgs = shellPkgs;
-                  unstable = shellUnstable;
-                };
-              };
-            }
-          );
+      devShells = nixpkgs.lib.genAttrs devSystems (
+        sys:
+        let
+          shellPkgs = nixpkgs.legacyPackages.${sys};
+          shellUnstable = nixpkgs-unstable.legacyPackages.${sys};
+          lintTools = lintToolsFor shellPkgs;
+        in
+        {
+          default = shellPkgs.mkShell {
+            env = {
+              UV_PYTHON_DOWNLOADS = "never";
+              UV_PYTHON_PREFERENCE = "only-system";
+            };
+            packages = [
+              lintTools.treefmt
+              shellPkgs.bats
+              shellPkgs.commitlint
+              # The same dprint the Home Manager profile gives the editor.
+              shellUnstable.dprint
+              # Headless Neovim runs the esa and LSP Bats specs on Linux.
+              shellPkgs.neovim
+              shellPkgs.prek
+              # Same uv and Python as the Home Manager profile; Nix owns the interpreter, uv owns dependencies.
+              shellUnstable.uv
+              shellUnstable.python315
+              # The zsh Bats specs run the startup files under the pinned zsh, not the runner image's.
+              shellPkgs.zsh
+            ];
+            # --overwrite replaces earlier lefthook shims instead of keeping them as `.legacy` hooks.
+            # An agent sandbox cannot write the prek cache or the hooks directory; the shell must
+            # still start there, including under `set -e` loaders such as direnv.
+            shellHook = ''
+              prek install --overwrite --quiet || echo "prek install failed; run it outside the sandbox" >&2
+            '';
+          };
+        }
+      );
     };
 }

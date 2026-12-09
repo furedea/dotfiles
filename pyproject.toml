@@ -13,21 +13,12 @@ addopts = ["-n", "auto"]
 [tool.deptry]
 ignore_notebooks = true
 
-[tool.vulture]
-paths = ["doctor", "github", "zsh", "tests"]
-min_confidence = 100
-sort_by_size = true
-exclude = [".venv", "build", "dist"]
-
 [tool.uv]
 managed = true
-default-groups = ["lint", "typecheck", "test"]
+default-groups = ["typecheck", "test"]
 exclude-newer = "1 week"
 
 [dependency-groups]
-lint = [
-  "ruff==0.17.6",
-]
 typecheck = [
   "ty==0.0.108",
 ]
@@ -37,9 +28,8 @@ test = [
   "pytest-mock==3.17.0",
   "pytest-xdist==3.8.0",
 ]
-audit = [
+depcheck = [
   "deptry==0.25.1",
-  "vulture==2.16",
 ]
 
 [tool.ruff]

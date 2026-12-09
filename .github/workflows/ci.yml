@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  bats-tests:
+  test-bats:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -37,13 +37,13 @@ jobs:
           persist-credentials: false
 
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
 
       - name: Run Bats tests
         # Discovery keeps new files in CI; files tagged macos need a macOS host and are excluded.
-        run: uv run bats --recursive --filter-tags '!macos' --print-output-on-failure tests
+        run: bats --recursive --filter-tags '!macos' --print-output-on-failure tests
 
-  lint-python:
+  typecheck-python:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -59,13 +59,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
-
-      - name: Run ruff format
-        run: uv run ruff format --check github zsh tests
-
-      - name: Run ruff check
-        run: uv run ruff check github zsh tests
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
 
       - name: Run ty
         run: uv run ty check
@@ -86,12 +80,12 @@ jobs:
           persist-credentials: false
 
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
 
       - name: Run Python automation tests
         run: uv run pytest
 
-  audit-python:
+  depcheck-python:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -107,126 +101,42 @@ jobs:
           persist-credentials: false
 
       - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+        uses: furedea/reusable-workflows/.github/actions/nix-setup@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
 
       - name: Run deptry
-        run: uv run --group audit deptry .
-
-      - name: Run vulture
-        run: uv run --group audit vulture
-
-  shell-lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    defaults:
-      run:
-        # Tool versions come from the flake dev shell, pinned by flake.lock.
-        shell: nix develop --command bash -eo pipefail {0}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
-
-      - name: Check tracked Bash scripts
-        run: |
-          mapfile -d '' -t files < <(git ls-files -z -- '*.sh')
-          if ((${#files[@]} == 0)); then
-            echo "No tracked Bash scripts found." >&2
-            exit 1
-          fi
-          shellcheck -x --source-path=SCRIPTDIR "${files[@]}"
-          shfmt -d "${files[@]}"
-
-  lua-lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    defaults:
-      run:
-        # Tool versions come from the flake dev shell, pinned by flake.lock.
-        shell: nix develop --command bash -eo pipefail {0}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
-
-      - name: Run selene
-        run: selene --config nvim/selene.toml nvim/
-
-      - name: Run stylua
-        run: stylua --check nvim/
-
-  nix-lint:
-    uses: furedea/reusable-workflows/.github/workflows/nix-lint.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
-    permissions:
-      contents: read
+        run: uv run --group depcheck deptry .
 
   nix-check:
-    uses: furedea/reusable-workflows/.github/workflows/nix-check.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/nix-check.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
 
-  format-check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    defaults:
-      run:
-        # Tool versions come from the flake dev shell, pinned by flake.lock.
-        shell: nix develop --command bash -eo pipefail {0}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Nix
-        uses: furedea/reusable-workflows/.github/actions/nix-setup@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
-
-      - name: Run dprint
-        run: dprint check --incremental=false
-
-      - name: Run autocorrect
-        run: autocorrect . --lint --no-diff-bg-color
-
-  gha-lint:
-    uses: furedea/reusable-workflows/.github/workflows/gha-lint.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+  gha-audit:
+    uses: furedea/reusable-workflows/.github/workflows/gha-audit.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       actions: read
       contents: read
 
   adr-lint:
-    uses: furedea/reusable-workflows/.github/workflows/adr-lint.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/adr-lint.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
     with:
       madr-from: 45
 
   ast-grep:
-    uses: furedea/reusable-workflows/.github/workflows/ast-grep.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/ast-grep.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
       pull-requests: read
 
   dependency-review:
-    uses: furedea/reusable-workflows/.github/workflows/dependency-review.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/dependency-review.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
 
   claude-review:
-    uses: furedea/reusable-workflows/.github/workflows/claude-review.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/claude-review.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
       contents: read
       pull-requests: write
@@ -234,7 +144,7 @@ jobs:
       claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   codex-review:
-    uses: furedea/reusable-workflows/.github/workflows/codex-review.yml@bc856b7f4c07a2277919b5ef5417f6721abf469e # v2.0.0
+    uses: furedea/reusable-workflows/.github/workflows/codex-review.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions: {}
     secrets:
       codex_review_token: ${{ secrets.CODEX_REVIEW_TOKEN }}
@@ -242,16 +152,12 @@ jobs:
   all-green:
     if: always()
     needs:
-      - bats-tests
-      - lint-python
+      - test-bats
+      - typecheck-python
       - test-python
-      - audit-python
-      - shell-lint
-      - lua-lint
-      - nix-lint
+      - depcheck-python
       - nix-check
-      - format-check
-      - gha-lint
+      - gha-audit
       - adr-lint
       - ast-grep
       - dependency-review

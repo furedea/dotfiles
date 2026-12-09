@@ -295,7 +295,8 @@
         "nix-darwin": "nix-darwin",
         "nix-homebrew": "nix-homebrew",
         "nixpkgs": "nixpkgs_2",
-        "nixpkgs-unstable": "nixpkgs-unstable_2"
+        "nixpkgs-unstable": "nixpkgs-unstable_2",
+        "treefmt-config": "treefmt-config"
       }
     },
     "systems": {
@@ -310,6 +311,27 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "treefmt-config": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796800639,
+        "narHash": "sha256-D45PaWGW/xg63o8VpzQ+DLt5Jn9s1snurc7v4I/hQ8U=",
+        "owner": "furedea",
+        "repo": "treefmt-config",
+        "rev": "1ec8c67edb6fe5f24b76e849581bae35be96924e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "furedea",
+        "ref": "v0.1.0",
+        "repo": "treefmt-config",
         "type": "github"
       }
     }
