@@ -384,6 +384,33 @@ let
   gatewayTokenJob = host: host.launchd.agents.github-gateway-token.config;
   gatewayService = host: host.launchd.agents.github-gateway.config;
   gatewayConfigFile = host: host.xdg.configFile."agent-platform/github-gateway.json";
+  automationPython =
+    inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.python315;
+  harnessDoctorPackage =
+    host:
+    builtins.head (
+      builtins.filter (package: (package.name or "") == "harness-doctor") host.home.packages
+    );
+  harnessDoctorSettingsParser = pkgs.writeText "parse_harness_doctor_settings.py" ''
+    import sys
+    from importlib import util
+    from pathlib import Path
+
+    spec = util.spec_from_file_location("harness_doctor", sys.argv[1])
+    module = util.module_from_spec(spec)
+    sys.modules["harness_doctor"] = module
+    spec.loader.exec_module(module)
+    names = [check.name for check in module.load_config(Path(sys.argv[2])).checks]
+    assert names == ["agent-harness-verify", "macos-bats", "t3-tools", "launchd-jobs"], names
+  '';
+  # Only the stamp paths and wrapper are read here, so the doctor's interpreter is never evaluated.
+  harnessDoctorFor =
+    host:
+    import ./harness_doctor.nix {
+      inherit pkgs;
+      python = null;
+      stateDir = "${host.xdg.stateHome}/harness-doctor";
+    };
   agentPlatformPackages = inputs.agent-platform.packages.${pkgs.stdenv.hostPlatform.system};
   githubAppKey = "${home.home.homeDirectory}/.ssh/github_app.pem";
   # A deny entry covers the key when it names the key or a directory above it, in any spelling the harnesses accept.
@@ -629,7 +656,7 @@ in
             in
             host.launchd.agents.agent-github-token.enable
             &&
-              builtins.tail job.ProgramArguments == [
+              lib.drop 3 job.ProgramArguments == [
                 "--public-only"
                 "5354507"
                 "${host.home.homeDirectory}/.ssh/github_app.pem"
@@ -663,7 +690,7 @@ in
             in
             host.launchd.agents.github-gateway-token.enable
             &&
-              builtins.tail job.ProgramArguments == [
+              lib.drop 3 job.ProgramArguments == [
                 "--format"
                 "raw"
                 "5354507"
@@ -715,6 +742,39 @@ in
                   git_remote_template = "https://github.com/{repository}.git";
                 };
               }
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      # harness-doctor tells when a token job last succeeded from the stamp its wrapper leaves (#580).
+      token-jobs-stamp-their-success =
+        builtins.all
+          (
+            host:
+            builtins.all
+              (
+                job:
+                lib.take 2 host.launchd.agents.${job}.config.ProgramArguments
+                == (harnessDoctorFor host).stamped job [ ]
+              )
+              [
+                "agent-github-token"
+                "github-gateway-token"
+              ]
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      # The doctor runs weekly on both Macs and again after each switch, started apart from the switch.
+      harness-doctor-weekly-and-after-switch =
+        builtins.all
+          (
+            host:
+            host.launchd.agents.harness-doctor.enable
+            && host.launchd.agents.harness-doctor.config.StartCalendarInterval != [ ]
+            && lib.hasInfix "launchctl kickstart" host.home.activation.harnessDoctorAfterSwitch.data
           )
           [
             mbpHome
@@ -1270,6 +1330,22 @@ in
           test -f server.db
           touch $out
         '';
+
+    # Each host's doctor settings parse with the doctor's own loader, so a key Nix and Python
+    # name differently fails here instead of in the weekly launchd run.
+    harness-doctor-settings = pkgs.runCommand "harness-doctor-settings" { } ''
+      ${lib.concatMapStrings
+        (host: ''
+          ${lib.getExe automationPython} -I -B ${harnessDoctorSettingsParser} \
+            ${(harnessDoctorFor host).script} ${(harnessDoctorPackage host).settingsFile}
+        '')
+        [
+          mbpHome
+          mbaHome
+        ]
+      }
+      touch $out
+    '';
 
     # The Bats specification again, with the script limited to the tools the launchd job pins
     # (curl stays faked), so a tool the job does not ship fails here instead of in launchd.

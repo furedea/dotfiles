@@ -196,6 +196,29 @@ which `GITHUB_GATEWAY_SOCKET` names for `gh-gw` in shells, Claude Code, Codex, a
 into `~/.local/state/agent-platform/gateway/token` every 15 minutes. Their logs are
 `~/Library/Logs/github-gateway.log` and `~/Library/Logs/github-gateway-token.log`.
 
+#### Harness Doctor
+
+`harness-doctor` checks that the harness still works on this Mac, where CI cannot look
+([#580](https://github.com/furedea/dotfiles/issues/580)). It only reports; it never changes the machine.
+
+| Check                  | NG when                                                                                                                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent-harness-verify` | `agent-harness verify` rejects the deployed files against the pinned agent-config source                                                                                      |
+| `macos-bats`           | a `macos`-tagged Bats test in this checkout fails or is skipped, or none runs                                                                                                 |
+| `t3-tools`             | agent-config's `tests/test_t3_tools.py`, from the pinned source, fails or skips against the installed `t3`                                                                    |
+| `launchd-jobs`         | `agent-github-token` or `github-gateway-token` has not succeeded within the token's one-hour lifetime, or `github-gateway` or (on the MacBook Pro) `t3-server` is not running |
+
+The `harness-doctor` launchd agent runs it every Monday at 10:00, or at the next wake when the Mac slept
+through it, and activation starts it through launchd after every switch, so a check never delays or fails a
+switch. `harness-doctor run` runs it by hand; inside an agent sandbox, the sandbox tests skip and launchctl is
+refused, so those checks report NG. Each run writes every check's status, time, and log path to
+`~/.local/state/harness-doctor/results.json` and its output to `logs/` there, with GitHub tokens and private keys
+redacted. A macOS notification appears only when a check turns NG, on its first run too, or returns to OK; a
+check that stays NG stays quiet. `harness-doctor status` prints the latest results, the NG details, and the log
+paths. The token jobs run through `scripts/harness-doctor/record_success.sh`, which stamps each success in
+`jobs/` there. A stale stamp gets two minutes to refresh before it counts, since launchd starts the
+runs missed in sleep beside the doctor. The doctor's own output goes to `~/Library/Logs/harness-doctor.log`.
+
 pi and dsh have no sandbox of their own, so the `pi` and `dsh` on PATH are launchers that run the
 whole agent, with its tools, hooks, and child processes, inside srt. The policy comes from the
 `sandbox` section of agent-config's Claude settings, plus unreadable `gh` logins, a Gateway state
@@ -252,6 +275,7 @@ reference files.
 ├── zsh/ and bash/             # Interactive shell configuration
 ├── nvim/ and vim/             # Editor configuration
 ├── scripts/                   # Shell scripts that Nix packages
+├── doctor/                    # harness-doctor, the report-only check of this Mac
 ├── .agents/                   # Repository rules for the agent harness hooks
 ├── ghostty/                   # Terminal configuration
 ├── zed/                       # Zed editor settings
