@@ -77,7 +77,14 @@ let
     extensionsShowInLauncher = true;
     favoriteApps = [ ];
     fileSearchEnabled = true;
-    fileSearchIgnorePatterns = [ ];
+    # Added to Tinycast's built-in ignores, which stay: build outputs, stores and agent worktrees.
+    fileSearchIgnorePatterns = [
+      "~/.t3"
+      "target"
+      ".pnpm-store"
+      ".direnv"
+      "result"
+    ];
     fileSearchScopes = [ "~" ];
     hiddenLauncherItems = [ ];
     hiddenLauncherKinds = [ ];

@@ -120,6 +120,7 @@ let
     DSH_TELEMETRY_DISABLED = "1";
     AGENT_BROWSER_NO_VERSION_CHECK = "1";
   };
+  pytestWorkers = import ../pytest_workers.nix;
   # The T3 server runs under launchd, so its environment is declared, not inherited from a shell.
   # T3 serves loopback only; Tailscale Serve (HTTPS 8443) is the sole tailnet entry (ADR-0045).
   t3Telemetry = import ../t3_telemetry.nix;
@@ -529,10 +530,8 @@ in
           enabled = true;
           autoupdate = true;
         };
-        core = {
-          fsmonitor = true;
-          untrackedCache = true;
-        };
+        # No core.fsmonitor: one daemon per repository loads fseventsd for little gain here (Issue #586).
+        core.untrackedCache = true;
         rebase = {
           autoSquash = true;
           autoStash = true;
@@ -705,6 +704,7 @@ in
         DISABLE_ERROR_REPORTING = "1";
         DISABLE_FEEDBACK_COMMAND = "1";
         CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1";
+        ${pytestWorkers.envName} = pytestWorkers.envValue;
       }
       // telemetryOptOuts;
       # Keep Claude-drafted feedback off even if the env opt-outs above are ever dropped; it spends tokens locally.
@@ -714,6 +714,7 @@ in
           NVIM_LOG_FILE = nvimLogFile;
           GH_CONFIG_DIR = agentGithubToken.configDir;
           GITHUB_GATEWAY_SOCKET = githubGatewaySocket;
+          ${pytestWorkers.envName} = pytestWorkers.envValue;
         }
         // telemetryOptOuts;
         analytics.enabled = false;
@@ -918,6 +919,19 @@ in
         RunAtLoad = true;
       };
     };
+    # Caps `pytest -n auto` for agents of apps started from the Dock, such as the T3 desktop app.
+    pytest-xdist-workers = {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          "/bin/launchctl"
+          "setenv"
+          pytestWorkers.envName
+          pytestWorkers.envValue
+        ];
+        RunAtLoad = true;
+      };
+    };
   }
   // lib.optionalAttrs enableAtuinServer {
     atuin-server = {
@@ -964,6 +978,7 @@ in
           ${t3Telemetry.envName} = t3Telemetry.envValue;
           ${t3Telemetry.otelEnvName} = t3Telemetry.otelEnvValue;
           ${t3Telemetry.doNotTrackEnvName} = t3Telemetry.doNotTrackEnvValue;
+          ${pytestWorkers.envName} = pytestWorkers.envValue;
         };
         WorkingDirectory = config.home.homeDirectory;
         # Provider sessions need the login Keychain, which only the Aqua session has.
