@@ -19,11 +19,8 @@ eval "$(atuin init bash --disable-up-arrow)"
 alias vi="nvim"
 alias vim="nvim"
 alias view="nvim -R"
-alias ls="eza"
+# ls, cat, grep, find and du stay the real commands: bash has no abbreviations, and rg and fd are
+# not option-compatible with grep and find (see zsh/zshrc). Call eza, bat, rg, fd and dust by name.
 alias ll="eza -la --git"
 alias lt="eza --tree --level=2"
-alias cat="bat --paging=never"
-alias grep="rg"
-alias find="fd"
-alias du="dust"
 alias cd="j"
