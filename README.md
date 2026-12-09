@@ -216,7 +216,8 @@ refused, so those checks report NG. Each run writes every check's status, time, 
 redacted. A macOS notification appears only when a check turns NG, on its first run too, or returns to OK; a
 check that stays NG stays quiet. `harness-doctor status` prints the latest results, the NG details, and the log
 paths. The token jobs run through `scripts/harness-doctor/record_success.sh`, which stamps each success in
-`jobs/` there. The doctor's own output goes to `~/Library/Logs/harness-doctor.log`.
+`jobs/` there. A stale stamp gets two minutes to refresh before it counts, since launchd starts the
+runs missed in sleep beside the doctor. The doctor's own output goes to `~/Library/Logs/harness-doctor.log`.
 
 pi and dsh have no sandbox of their own, so the `pi` and `dsh` on PATH are launchers that run the
 whole agent, with its tools, hooks, and child processes, inside srt. The policy comes from the

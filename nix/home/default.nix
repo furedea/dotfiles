@@ -226,6 +226,8 @@ let
         name = "launchd-jobs";
         kind = "launchd";
         launchctl = "/bin/launchctl";
+        # A token mint takes seconds; two minutes covers the runs launchd starts at wake.
+        stale_grace_secs = 2 * 60;
         scheduled =
           map
             (job: {

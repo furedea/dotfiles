@@ -99,8 +99,8 @@ function write_launchd_case() {
   fi
   stub launchctl "[ \"\$1 \$2\" = \"print gui/\$(id -u)/org.example.gateway\" ] || exit 113
 printf 'gui/501/org.example.gateway = {\n\tactive count = 1\n\tstate = %s\n}\n' '$2'"
-  write_config "$(jq -n --arg stamp "$_stamp" --arg launchctl "$BIN_DIR/launchctl" \
-    '{name: "launchd-jobs", kind: "launchd", launchctl: $launchctl,
+  write_config "$(jq -n --arg stamp "$_stamp" --arg launchctl "$BIN_DIR/launchctl" --argjson grace "${GRACE_SECS:-0}" \
+    '{name: "launchd-jobs", kind: "launchd", launchctl: $launchctl, stale_grace_secs: $grace,
       scheduled: [{name: "token", success_file: $stamp, max_age_secs: 3600, log: "/logs/token.log"}],
       resident: [{name: "gateway", label: "org.example.gateway", log: "/logs/gateway.log"}]}')"
 }
@@ -148,4 +148,13 @@ printf 'gui/501/org.example.gateway = {\n\tactive count = 1\n\tstate = %s\n}\n' 
 
   [ "$(check_status launchd-jobs)" = "NG" ]
   [[ "$(check_summary launchd-jobs)" == *"gateway: launchctl print failed: Could not find service"* ]]
+}
+
+@test "launchd jobs is OK when a stale scheduled job succeeds within the grace period" {
+  GRACE_SECS=3 write_launchd_case 3700 running
+  (sleep 1 && date +%s >|"$STATE_DIR/jobs/token.last-success") &
+
+  run_doctor run
+
+  [ "$(check_status launchd-jobs)" = "OK" ]
 }

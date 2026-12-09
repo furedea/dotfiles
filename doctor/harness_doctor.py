@@ -407,14 +407,24 @@ class LaunchdCheck:
     launchctl: str
     scheduled: list[ScheduledJob]
     resident: list[ResidentJob]
+    # After a wake, launchd starts missed scheduled runs beside the doctor; a stale stamp gets this long to refresh.
+    stale_grace_secs: int
 
     def inspect(self, timeout_secs: int) -> Outcome:
         """Report every job; any unhealthy job makes the check NG."""
-        now = time.time()
-        reports = [job.report(now) for job in self.scheduled] + [job.report(self.launchctl) for job in self.resident]
+        reports = self.scheduled_reports()
+        if not all(report.healthy for report in reports) and self.stale_grace_secs > 0:
+            time.sleep(self.stale_grace_secs)
+            reports = self.scheduled_reports()
+        reports += [job.report(self.launchctl) for job in self.resident]
         problems = [report.line for report in reports if not report.healthy]
         output = "".join(f"{'OK' if report.healthy else 'NG'} {report.line}\n" for report in reports)
         return Outcome(Status.NG if problems else Status.OK, "\n".join(problems), output)
+
+    def scheduled_reports(self) -> list[JobReport]:
+        """Report each scheduled job's last success as of now."""
+        now = time.time()
+        return [job.report(now) for job in self.scheduled]
 
 
 # ============================================================
@@ -445,6 +455,7 @@ def parse_check(document: dict[str, object]) -> Check:
                 ResidentJob(str(job["name"]), str(job["label"]), str(job["log"]))
                 for job in as_list(document["resident"])
             ],
+            stale_grace_secs=int(str(document["stale_grace_secs"])),
         )
     cwd = document.get("cwd")
     return CommandCheck(
