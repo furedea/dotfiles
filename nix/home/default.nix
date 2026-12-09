@@ -228,6 +228,17 @@ let
           "tests/test_t3_tools.py"
         ];
       }
+      # The user keeps ~/ghq out of Spotlight through Search Privacy by hand; nix cannot write that SIP-protected list.
+      {
+        name = "spotlight-skips-ghq";
+        kind = "command";
+        # mdfind and timeout come from /usr/bin on the doctor's PATH; a probe over two minutes counts as indexed.
+        argv = [
+          "${harnessDoctor.spotlightExcluded}"
+          "${config.home.homeDirectory}/ghq"
+          (toString (2 * 60))
+        ];
+      }
       {
         name = "launchd-jobs";
         kind = "launchd";

@@ -18,6 +18,10 @@ rec {
       (successFile job)
     ]
     ++ programArguments;
+  # Asks Spotlight whether it indexes a folder the user keeps out through Search Privacy.
+  spotlightExcluded = pkgs.writeShellScript "spotlight_excluded" (
+    builtins.readFile ../scripts/harness-doctor/spotlight_excluded.sh
+  );
   script = ../doctor/harness_doctor.py;
   # settings: what the script reads with --config; passthru.settingsFile lets nix/checks.nix parse it.
   package =
