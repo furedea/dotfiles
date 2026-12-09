@@ -214,3 +214,15 @@ def test_an_unreadable_results_file_counts_as_no_previous_run(doctor: Doctor) ->
 
     assert completed.returncode == 1
     assert len(doctor.notified_messages()) == 1
+
+
+def test_a_private_key_longer_than_the_summary_stays_out_of_the_results(doctor: Doctor) -> None:
+    # Assembled at run time so the file itself holds no key marker for secret scanners to flag.
+    dashes = "-" * 5
+    body = [f"KEYMATERIAL{index:02d}" for index in range(15)]
+    key = "\n".join([f"{dashes}BEGIN RSA PRIVATE KEY{dashes}", *body, f"{dashes}END RSA PRIVATE KEY{dashes}"])
+
+    doctor.run(f"fail\n{key}")
+
+    assert "KEYMATERIAL" not in (doctor.state_dir / "results.json").read_text()
+    assert "KEYMATERIAL" not in doctor.invoke("status").stdout

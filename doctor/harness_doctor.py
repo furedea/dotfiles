@@ -123,10 +123,10 @@ def show_status(store: ResultStore) -> int:
 
 
 def run_check(check: Check, timeout_secs: int, store: ResultStore) -> Result:
-    """Run one check and keep its redacted output as its log."""
+    """Run one check and keep its output as its log."""
     outcome = check.inspect(timeout_secs)
-    log = store.write_log(check.name, redact(outcome.output))
-    return Result(check.name, outcome.status, now_text(), str(log), redact(outcome.summary))
+    log = store.write_log(check.name, outcome.output)
+    return Result(check.name, outcome.status, now_text(), str(log), outcome.summary)
 
 
 def transition_message(previous: dict[str, Status], results: list[Result]) -> str | None:
@@ -280,7 +280,10 @@ class CommandCheck:
 
 
 def run_command(argv: list[str], cwd: str | None, timeout_secs: int) -> tuple[int | None, str]:
-    """Return the exit code and merged output, or None for the code when the timeout killed the process group."""
+    """Return the exit code and redacted merged output; the code is None when the timeout killed the process group.
+
+    Redacting the whole output before any line is picked keeps a truncated key out of summaries.
+    """
     with subprocess.Popen(
         argv,
         cwd=cwd,
@@ -296,8 +299,8 @@ def run_command(argv: list[str], cwd: str | None, timeout_secs: int) -> tuple[in
         except subprocess.TimeoutExpired:
             os.killpg(process.pid, signal.SIGKILL)
             output, _ = process.communicate()
-            return None, output
-    return process.returncode, output
+            return None, redact(output)
+    return process.returncode, redact(output)
 
 
 def bats_problems(output: str) -> list[str]:
