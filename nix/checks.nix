@@ -285,6 +285,8 @@ let
       ] filesystem.denyWrite;
       # The agent writes its own state, but not what agent-harness deploys into it (its hook manifest and bridge).
       # An agent agent-harness has no provider for (Freehand) gets nothing deployed, so nothing there is managed.
+      # The test is whether the provider option exists, not whether it is enabled: once agent-harness can deploy
+      # into an agent's state, its paths must be listed before that provider is ever switched on.
       "${name}-sandbox-state-writable-except-deployed-files" =
         builtins.elem agent.stateDir filesystem.allowWrite
         && (agent.managedPaths != [ ]) == (home.programs.agent-harness ? ${name})
