@@ -160,6 +160,102 @@ let
   pythonPackage = unstable.python315;
   automationPython = lib.getExe pythonPackage;
   agentSource = agent-config.packages.${system}.default;
+  # Report-only checks that the harness still works on this Mac (furedea/dotfiles#580).
+  harnessDoctorStateDir = "${config.xdg.stateHome}/harness-doctor";
+  harnessDoctor = import ../harness_doctor.nix {
+    inherit pkgs;
+    python = automationPython;
+    stateDir = harnessDoctorStateDir;
+  };
+  # agent-config's T3 tool classification test runs from the pinned source, so its Python carries pytest.
+  t3ToolsTestPython = pythonPackage.withPackages (packages: [ packages.pytest ]);
+  # A token job whose last success is older than the token's one-hour lifetime has let it expire.
+  tokenLifetimeSecs = 60 * 60;
+  harnessDoctorPackage = harnessDoctor.package {
+    state_dir = harnessDoctorStateDir;
+    notifier = "/usr/bin/osascript";
+    timeout_secs = 30 * 60;
+    # launchd jobs come last: after a wake the token jobs run beside the doctor and finish during the suites.
+    checks = [
+      {
+        name = "agent-harness-verify";
+        kind = "command";
+        argv = [
+          "${agentHarnessPackage}/bin/agent-harness"
+          "verify"
+          "--source"
+          "${agentSource}"
+          "--prefix"
+          config.home.homeDirectory
+        ];
+      }
+      {
+        name = "macos-bats";
+        kind = "bats";
+        cwd = dotfilesDir;
+        argv = [
+          (lib.getExe pkgs.bats)
+          "--recursive"
+          "--filter-tags"
+          "macos"
+          "--formatter"
+          "tap"
+          "tests"
+        ];
+      }
+      {
+        name = "t3-tools";
+        kind = "pytest";
+        cwd = "${agent-config}";
+        argv = [
+          "${t3ToolsTestPython}/bin/python3"
+          "-I"
+          "-B"
+          "-m"
+          "pytest"
+          "-p"
+          "no:cacheprovider"
+          "-o"
+          "addopts="
+          "-q"
+          "-rfEs"
+          "tests/test_t3_tools.py"
+        ];
+      }
+      {
+        name = "launchd-jobs";
+        kind = "launchd";
+        launchctl = "/bin/launchctl";
+        scheduled =
+          map
+            (job: {
+              name = job;
+              success_file = harnessDoctor.successFile job;
+              max_age_secs = tokenLifetimeSecs;
+              log = config.launchd.agents.${job}.config.StandardErrorPath;
+            })
+            [
+              "agent-github-token"
+              "github-gateway-token"
+            ];
+        resident = map (job: {
+          name = job;
+          label = config.launchd.agents.${job}.config.Label;
+          log = config.launchd.agents.${job}.config.StandardErrorPath;
+        }) ([ "github-gateway" ] ++ lib.optional enableT3Service "t3-server");
+      }
+    ];
+  };
+  # launchd starts the doctor without a login shell; the suites it runs need the profile's tools and Nix.
+  harnessDoctorPath = lib.concatStringsSep ":" [
+    "${config.home.profileDirectory}/bin"
+    "/run/current-system/sw/bin"
+    "/nix/var/nix/profiles/default/bin"
+    "/usr/bin"
+    "/bin"
+    "/usr/sbin"
+    "/sbin"
+  ];
   repoCommand = pkgs.writeShellScriptBin "repo" ''
     exec ${automationPython} -I -B "${dotfilesDir}/github/repo.py" "$@"
   '';
@@ -269,6 +365,7 @@ in
 
       # Developer workflow
       ghq
+      harnessDoctorPackage
       gitWtPackage
       just
       repoCommand
@@ -707,14 +804,16 @@ in
     agent-github-token = {
       enable = true;
       config = {
-        ProgramArguments = [
-          "${mintGithubAppToken}"
-          "--public-only"
-          (toString agentGithubToken.appId)
-          agentGithubToken.privateKeyPath
-          agentGithubToken.configDir
-        ]
-        ++ agentGithubToken.permissions;
+        ProgramArguments = harnessDoctor.stamped "agent-github-token" (
+          [
+            "${mintGithubAppToken}"
+            "--public-only"
+            (toString agentGithubToken.appId)
+            agentGithubToken.privateKeyPath
+            agentGithubToken.configDir
+          ]
+          ++ agentGithubToken.permissions
+        );
         # launchd runs a missed interval once after wake.
         StartInterval = agentGithubToken.intervalSecs;
         RunAtLoad = true;
@@ -727,15 +826,17 @@ in
     github-gateway-token = {
       enable = true;
       config = {
-        ProgramArguments = [
-          "${mintGithubAppToken}"
-          "--format"
-          "raw"
-          (toString githubGatewayToken.appId)
-          githubGatewayToken.privateKeyPath
-          githubGatewayStateDir
-        ]
-        ++ githubGatewayToken.permissions;
+        ProgramArguments = harnessDoctor.stamped "github-gateway-token" (
+          [
+            "${mintGithubAppToken}"
+            "--format"
+            "raw"
+            (toString githubGatewayToken.appId)
+            githubGatewayToken.privateKeyPath
+            githubGatewayStateDir
+          ]
+          ++ githubGatewayToken.permissions
+        );
         StartInterval = githubGatewayToken.intervalSecs;
         RunAtLoad = true;
         ProcessType = "Background";
@@ -757,6 +858,33 @@ in
         RunAtLoad = true;
         StandardOutPath = "${config.home.homeDirectory}/Library/Logs/github-gateway.log";
         StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/github-gateway.log";
+      };
+    };
+  }
+  // {
+    # Weekly, and after every switch through the activation below; launchd runs a run missed in sleep at wake.
+    harness-doctor = {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          (lib.getExe harnessDoctorPackage)
+          "run"
+        ];
+        StartCalendarInterval = [
+          {
+            Weekday = 1;
+            Hour = 10;
+            Minute = 0;
+          }
+        ];
+        EnvironmentVariables = {
+          HOME = config.home.homeDirectory;
+          PATH = harnessDoctorPath;
+        };
+        WorkingDirectory = config.home.homeDirectory;
+        ProcessType = "Background";
+        StandardOutPath = "${config.home.homeDirectory}/Library/Logs/harness-doctor.log";
+        StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/harness-doctor.log";
       };
     };
   }
@@ -860,6 +988,11 @@ in
         ${t3TelemetryCheck} "${t3codePackage.unwrapped}" \
           || echo "t3-telemetry: the check did not run" >&2
       fi
+    '';
+    # launchd runs the doctor apart from the switch, so its checks neither delay nor fail it.
+    harnessDoctorAfterSwitch = lib.hm.dag.entryAfter [ "setupLaunchAgents" ] ''
+      run /bin/launchctl kickstart "gui/$(id -u)/${config.launchd.agents.harness-doctor.config.Label}" \
+        || echo "harness-doctor: could not start the run after this switch" >&2
     '';
     zshCache = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       "${pkgs.zsh}/bin/zsh" -f \
