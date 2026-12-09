@@ -986,6 +986,9 @@ in
             inherit lib pkgs;
             inherit (inputs) treefmt-config;
           }).dprintConfig;
+      # The agents' post-edit hook runs `uv run --frozen ruff` in a uv project, and ruff left this
+      # repository's uv.lock for treefmt, so uv must find ruff on PATH.
+      post-edit-hook-ruff-on-path = builtins.elem "ruff" homeNames;
       # lefthook before 2.1.6 runs hook commands under a pty, which agent sandboxes deny.
       sandbox-compatible-git-hooks =
         let

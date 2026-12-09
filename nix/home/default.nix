@@ -453,6 +453,8 @@ in
     # outside the config's directory unformatted, which is every buffer formatted with ~/dprint.json.
     autocorrect
     unstable.dprint
+    # ruff also serves the editor's language server and the post-edit hook's `uv run ruff`.
+    ruff
     selene
     shellcheck
     shfmt

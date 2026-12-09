@@ -229,8 +229,6 @@
               # Headless Neovim runs the esa and LSP Bats specs on Linux.
               shellPkgs.neovim
               shellPkgs.prek
-              # treefmt runs its own ruff; this one serves the editor's ruff language server.
-              shellPkgs.ruff
               # Same uv and Python as the Home Manager profile; Nix owns the interpreter, uv owns dependencies.
               shellUnstable.uv
               shellUnstable.python315
