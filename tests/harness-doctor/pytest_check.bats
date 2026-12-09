@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   load test-helper/setup
   # pytest is one of this repository's uv test dependencies; the dev shell's bare Python lacks it.
-  PYTEST_PYTHON="$(uv run python -c 'import sys; print(sys.executable)')"
+  PYTEST_PYTHON="$(uv run --frozen python -c 'import sys; print(sys.executable)')"
   stub osascript ':'
 }
 
