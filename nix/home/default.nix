@@ -228,17 +228,25 @@ let
           "tests/test_t3_tools.py"
         ];
       }
-      # The user keeps ~/ghq out of Spotlight through Search Privacy by hand; nix cannot write that SIP-protected list.
-      {
-        name = "spotlight-skips-ghq";
-        kind = "command";
-        # A probe that runs over two minutes counts as indexed.
-        argv = [
-          (lib.getExe harnessDoctor.spotlightExcluded)
-          "${config.home.homeDirectory}/ghq"
-          (toString (2 * 60))
-        ];
-      }
+    ]
+    # The user keeps these out of Spotlight through Search Privacy by hand; nix cannot write that SIP-protected list.
+    ++
+      map
+        (folder: {
+          name = "spotlight-skips-${folder}";
+          kind = "command";
+          # A probe that runs over two minutes counts as indexed.
+          argv = [
+            (lib.getExe harnessDoctor.spotlightExcluded)
+            "${config.home.homeDirectory}/${folder}"
+            (toString (2 * 60))
+          ];
+        })
+        [
+          "ghq"
+          "go"
+        ]
+    ++ [
       {
         name = "launchd-jobs";
         kind = "launchd";

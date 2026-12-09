@@ -408,7 +408,7 @@ let
     sys.modules["harness_doctor"] = module
     spec.loader.exec_module(module)
     names = [check.name for check in module.load_config(Path(sys.argv[2])).checks]
-    assert names == ["agent-harness-verify", "macos-bats", "t3-tools", "spotlight-skips-ghq", "launchd-jobs"], names
+    assert names == ["agent-harness-verify", "macos-bats", "t3-tools", "spotlight-skips-ghq", "spotlight-skips-go", "launchd-jobs"], names
   '';
   # Only the stamp paths and wrapper are read here, so the doctor's interpreter is never evaluated.
   harnessDoctorFor =
