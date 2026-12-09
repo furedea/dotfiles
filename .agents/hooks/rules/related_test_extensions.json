@@ -31,6 +31,11 @@
     "tests/esa/zsh.bats",
     "tests/esa/test_esa.py"
   ],
+  "doctor/harness_doctor.py": [
+    "tests/harness-doctor/test_harness_doctor.py",
+    "tests/harness-doctor/checks.bats",
+    "tests/harness-doctor/pytest_check.bats"
+  ],
   "zsh/build_cache.zsh": [
     "tests/zsh/cache.bats",
     "tests/zsh/startup.bats"
