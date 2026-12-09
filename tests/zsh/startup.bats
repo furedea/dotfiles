@@ -82,9 +82,9 @@ EOF
     XDG_CACHE_HOME="$TEST_HOME/.cache" \
     FPATH="$BATS_TEST_TMPDIR/functions" \
     PATH="$TEST_BIN:$PATH" \
-    zsh -dfi -c "source '$REPO_ROOT/zsh/zshenv'; source '$REPO_ROOT/zsh/zshrc'; alias grep find ls cat du"
+    zsh -dfi -c "source '$REPO_ROOT/zsh/zshenv'; source '$REPO_ROOT/zsh/zshrc'; alias grep find ls cat du; print -r -- unaliased"
 
-  [ "$output" = "" ]
+  [ "$output" = "unaliased" ]
 }
 
 @test "interactive startup offers the modern tools as visible abbreviations of the commands they replace" {
