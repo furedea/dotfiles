@@ -10,7 +10,7 @@ setup() {
 }
 
 @test "a successful job records the current time as its last success" {
-  before=$(date +%s)
+  local -r before=$(date +%s)
 
   run "$SCRIPT" "$STAMP" true
 

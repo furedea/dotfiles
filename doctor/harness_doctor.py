@@ -17,6 +17,9 @@ from pathlib import Path
 from typing import Protocol
 
 TITLE = "harness-doctor"
+RUN_COMMAND = "run"
+STATUS_COMMAND = "status"
+LAUNCHD_KIND = "launchd"
 SUMMARY_LINES = 10
 NOTIFIER_TIMEOUT_SECS = 30
 LAUNCHCTL_TIMEOUT_SECS = 30
@@ -90,10 +93,12 @@ def main(argv: Sequence[str]) -> int:
     """Run the checks or show the latest results; exit 0 only when every check is OK."""
     parser = argparse.ArgumentParser(prog=TITLE, description=__doc__)
     parser.add_argument("--config", required=True, type=Path, help="checks and state directory (JSON)")
-    parser.add_argument("command", choices=["run", "status"], help="run the checks, or show the latest results")
+    parser.add_argument(
+        "command", choices=[RUN_COMMAND, STATUS_COMMAND], help="run the checks, or show the latest results"
+    )
     arguments = parser.parse_args(argv)
     config = load_config(arguments.config)
-    if arguments.command == "run":
+    if arguments.command == RUN_COMMAND:
         return run(config)
     return show_status(ResultStore(config.state_dir))
 
@@ -449,7 +454,7 @@ def load_config(path: Path) -> Config:
 def parse_check(document: dict[str, object]) -> Check:
     """Build the check that the entry's kind names."""
     name = str(document["name"])
-    if document["kind"] == "launchd":
+    if document["kind"] == LAUNCHD_KIND:
         return LaunchdCheck(
             name=name,
             launchctl=str(document["launchctl"]),

@@ -1,9 +1,10 @@
 REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+readonly REPO_ROOT
 export REPO_ROOT
-DOCTOR="$REPO_ROOT/doctor/harness_doctor.py"
-STATE_DIR="$BATS_TEST_TMPDIR/state"
-CONFIG="$BATS_TEST_TMPDIR/config.json"
-BIN_DIR="$BATS_TEST_TMPDIR/bin"
+readonly DOCTOR="$REPO_ROOT/doctor/harness_doctor.py"
+readonly STATE_DIR="$BATS_TEST_TMPDIR/state"
+readonly CONFIG="$BATS_TEST_TMPDIR/config.json"
+readonly BIN_DIR="$BATS_TEST_TMPDIR/bin"
 mkdir -p "$BIN_DIR"
 
 # Writes a doctor config whose only check is the JSON object given.
