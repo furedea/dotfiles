@@ -211,6 +211,7 @@ let
     agentConfig = inputs.agent-config;
     srtPackage = unstablePackages.sandbox-runtime;
   };
+  freehandPackage = unstablePackages.callPackage ./packages/freehand.nix { };
   sandboxedAgentNames = builtins.attrNames sandboxedAgent.agents;
   sandboxedLaunchers = builtins.filter (
     package: (package ? text) && builtins.elem (package.name or "") sandboxedAgentNames
@@ -220,7 +221,7 @@ let
     lib.concatMapStrings (package: package.text) (
       builtins.filter (package: package.name == name) sandboxedLaunchers
     );
-  # What agent-config declares for every provider that has an OS sandbox; pi and dsh must not drift from it.
+  # What agent-config declares for every provider that has an OS sandbox; the sandboxed agents must not drift from it.
   declaredSandbox =
     (builtins.fromJSON (builtins.readFile "${inputs.agent-config}/agents/claude/settings.json"))
     .sandbox;
@@ -254,7 +255,7 @@ let
           lib.unique (declaredSandbox.network.allowedDomains ++ expectedModelApiHosts)
         )
         && network.deniedDomains == [ ]
-        # Written out here, like the hosts: agent-config widening its sockets must not widen pi and dsh unseen.
+        # Written out here, like the hosts: agent-config widening its sockets must not widen the sandboxed agents unseen.
         &&
           network.allowUnixSockets == [
             "/nix/var/nix/daemon-socket/socket"
@@ -283,9 +284,12 @@ let
         "~/.local/state/agent-harness/verification"
       ] filesystem.denyWrite;
       # The agent writes its own state, but not what agent-harness deploys into it (its hook manifest and bridge).
+      # An agent agent-harness has no provider for (Freehand) gets nothing deployed, so nothing there is managed.
+      # The test is whether the provider option exists, not whether it is enabled: once agent-harness can deploy
+      # into an agent's state, its paths must be listed before that provider is ever switched on.
       "${name}-sandbox-state-writable-except-deployed-files" =
         builtins.elem agent.stateDir filesystem.allowWrite
-        && agent.managedPaths != [ ]
+        && (agent.managedPaths != [ ]) == (home.programs.agent-harness ? ${name})
         && builtins.all (
           path: lib.hasPrefix stateDirPrefix path && builtins.elem path filesystem.denyWrite
         ) agent.managedPaths
@@ -1251,17 +1255,24 @@ in
 
     # A broken module option in any host fails here, long before a switch builds it.
     system-configurations = check "system-configurations" {
-      # pi and dsh run only through the launchers: no unsandboxed binary of either reaches PATH.
+      # pi, dsh, and Freehand run only through the launchers: no unsandboxed binary of any of them reaches PATH.
       sandboxed-agents-launch-through-srt =
         builtins.sort builtins.lessThan (map (package: package.name) sandboxedLaunchers) == [
           "dsh"
+          "freehand"
           "pi"
         ]
-        # A raw pi or dsh package (no launcher script text) would shadow or collide with its launcher.
+        # A raw agent package (no launcher script text) would shadow or collide with its launcher.
         &&
           builtins.filter (
             package:
-            builtins.elem (package.pname or package.name or "") (sandboxedAgentNames ++ [ "pi-coding-agent" ])
+            builtins.elem (package.pname or package.name or "") (
+              sandboxedAgentNames
+              ++ [
+                "freehand-ai"
+                "pi-coding-agent"
+              ]
+            )
             && !(package ? text)
           ) home.home.packages == [ ]
         && builtins.all (
@@ -1275,14 +1286,22 @@ in
           && lib.hasInfix (builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh) text
           && lib.hasInfix "SANDBOX_LIBRARY_DIR=${builtins.unsafeDiscardStringContext "${../scripts/sandbox}"}\n" text
         ) sandboxedAgentNames;
+      # SDK 2.x drops the x-api-key header Freehand's API-key sign-in needs. Pinning anthropic in the whole Python
+      # set, not only in Freehand's own list, keeps any dependency that later needs it on the same 1.x.
+      freehand-python-set-pins-anthropic-1 = lib.hasPrefix "1." (
+        freehandPackage.passthru.python.pkgs.anthropic.version or ""
+      );
       sandboxed-agent-binaries =
         lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${unstablePackages.pi-coding-agent}/bin/pi"}\n" (
           sandboxedLauncherText "pi"
         )
         && lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.dsh}/bin/dsh"}\n" (
           sandboxedLauncherText "dsh"
+        )
+        && lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${freehandPackage}/bin/freehand"}\n" (
+          sandboxedLauncherText "freehand"
         );
-      # Claude's sandbox section is the declaration pi and dsh read; an overlay on it would split the two.
+      # Claude's sandbox section is the declaration the sandboxed agents read; an overlay on it would split the two.
       sandbox-declaration-not-overlaid = composedAgentSettings.claude.sandbox == declaredSandbox;
       # The launcher is written against this srt: argument quoting after "--", settings read from /dev/fd/N,
       # and the deny semantics, which only tests/sandbox/enforcement.bats (macOS, not in CI) exercises. A
@@ -1397,6 +1416,7 @@ in
           SANDBOX_TEST_TOOLS_PATH = lib.makeBinPath sandboxedAgent.tools;
           DECLARED_POLICY_PI = sandboxedAgent.policyFileFor "pi";
           DECLARED_POLICY_DSH = sandboxedAgent.policyFileFor "dsh";
+          DECLARED_POLICY_FREEHAND = sandboxedAgent.policyFileFor "freehand";
         }
         ''
           bats --filter-tags '!macos' --print-output-on-failure "$src/tests/sandbox"
@@ -1405,6 +1425,9 @@ in
 
     # Building the package runs versionCheckHook against agent-desktop --version.
     agent-desktop-release = agentDesktopPackage;
+
+    # Building the package runs versionCheckHook against freehand --version and imports the pinned anthropic 1.x.
+    freehand-release = freehandPackage;
 
     # Runs the pinned agent-harness Codex sync on a fixture config: the Nix value alone does not show
     # what reaches the user's ~/.codex/config.toml (the sync owns which keys are written).

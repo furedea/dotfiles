@@ -1,4 +1,4 @@
-# Sandbox policy and launcher for agents that bring no sandbox of their own (pi, dsh), shared by
+# Sandbox policy and launcher for agents that bring no sandbox of their own (pi, dsh, Freehand), shared by
 # Home Manager and nix/checks.nix. The policy comes from the pinned agent-config declaration that
 # Claude and Codex are built from, so the read-denied, writable, and reachable sets never diverge.
 {
@@ -19,8 +19,9 @@ let
     "~/.config/agent-harness/gh"
   ];
 
-  # Model APIs the two agents call, on top of the hosts Claude's sandbox allows.
-  # pi signs in to ChatGPT (openai-codex), so it also reaches chatgpt.com and auth.openai.com.
+  # Model APIs the agents call, on top of the hosts Claude's sandbox allows.
+  # pi signs in to ChatGPT (openai-codex), so it also reaches chatgpt.com and auth.openai.com; Freehand's
+  # ChatGPT sign-in uses auth.openai.com and api.openai.com, and its API keys api.openai.com and api.anthropic.com.
   modelApiHosts = [
     "api.anthropic.com"
     "api.deepseek.com"
@@ -54,6 +55,12 @@ let
         "~/.dsh/skills"
         "~/.dsh/profiles/*/package.json"
       ];
+    };
+    # agent-harness has no Freehand provider, so it deploys nothing under ~/.freehand to protect. Freehand's
+    # own hooks (~/.freehand/config.json) run inside the same srt boundary, so rewriting them escapes nothing.
+    freehand = {
+      stateDir = "~/.freehand";
+      managedPaths = [ ];
     };
   };
 

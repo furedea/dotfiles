@@ -32,8 +32,8 @@ let
   antigravityCliPackage = llm-agents.packages.${system}.antigravity-cli;
   agentBrowserPackage = llm-agents.packages.${system}.agent-browser;
   dshPackage = llm-agents.packages.${system}.dsh;
-  # pi and dsh start with no OS sandbox of their own, so the launchers on PATH run each of them, with
-  # every tool, hook and child process, inside srt under the policy agent-config declares (#535).
+  # pi, dsh, and Freehand start with no OS sandbox of their own, so the launchers on PATH run each of them,
+  # with every tool, hook and child process, inside srt under the policy agent-config declares (#535).
   sandboxedAgent = import ../sandboxed_agent.nix {
     inherit lib pkgs;
     agentConfig = agent-config;
@@ -46,6 +46,10 @@ let
   sandboxedDsh = sandboxedAgent.launcherFor {
     name = "dsh";
     package = dshPackage;
+  };
+  sandboxedFreehand = sandboxedAgent.launcherFor {
+    name = "freehand";
+    package = unstable.callPackage ../packages/freehand.nix { };
   };
   # Replace llm-agents' ad-hoc signed Codex on T3's PATH with the signed release (ADR-0041).
   t3codeUpstream = llm-agents.packages.${system}.t3code;
@@ -395,6 +399,7 @@ in
       claudePackage
       sandboxedDsh
       codexPackage
+      sandboxedFreehand
       agentPlatformPackages.gh-gw
       sandboxedPi
       unstable.sandbox-runtime
