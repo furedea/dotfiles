@@ -756,6 +756,7 @@ in
       claude-feedback-disabled =
         (claudeEnv.DISABLE_FEEDBACK_COMMAND or null) == "1"
         && (claudeEnv.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY or null) == "1"
+        && (claudeSettings.feedbackDrafts or null) == "off"
         && !(claudeEnv ? CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC);
       codex-daemon-auto-start-disabled = (codexSettings.features.daemon_auto_start or true) == false;
       claude-telemetry-disabled =
