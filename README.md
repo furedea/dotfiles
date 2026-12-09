@@ -21,6 +21,7 @@ The primary outputs are:
 - `homeConfigurations."kaito@mbp"` and `homeConfigurations."kaito@mba"`: each
     host's user environment for faster iteration
 - `formatter.<system>`: treefmt with this repository's formatters and linters
+- `packages.<system>.dprint-config`: the dprint config installed as `~/dprint.json`
 - `devShells.<system>.default`: treefmt, prek, commitlint, and the test tools for
     repository work
 

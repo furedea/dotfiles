@@ -3,6 +3,12 @@
 
 bats_require_minimum_version 1.5.0
 
+setup_file() {
+  # The config Home Manager installs as ~/dprint.json, built from this checkout's flake.
+  DPRINT_CONFIG="$(nix build --no-link --print-out-paths "$(cd "$BATS_TEST_DIRNAME/../.." && pwd)#dprint-config")"
+  export DPRINT_CONFIG
+}
+
 setup() {
   load test-helper/setup
 }

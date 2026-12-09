@@ -187,6 +187,11 @@
         sys: (lintToolsFor nixpkgs.legacyPackages.${sys}).treefmt
       );
 
+      # The config Home Manager installs as ~/dprint.json; the esa Bats specs format with it.
+      packages = nixpkgs.lib.genAttrs devSystems (sys: {
+        dprint-config = (lintToolsFor nixpkgs.legacyPackages.${sys}).dprintConfig;
+      });
+
       darwinConfigurations = builtins.mapAttrs (_: mkDarwinConfiguration) hosts;
 
       # Home Manager picks `<user>@<hostname>` when `--flake` names no output.
@@ -214,8 +219,6 @@
             env = {
               UV_PYTHON_DOWNLOADS = "never";
               UV_PYTHON_PREFERENCE = "only-system";
-              # The esa Bats specs format Markdown with the config Home Manager installs as ~/dprint.json.
-              DPRINT_CONFIG = lintTools.dprintConfig;
             };
             packages = [
               lintTools.treefmt

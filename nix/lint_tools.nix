@@ -29,15 +29,18 @@ let
   ];
 
   dprintConfigOption = "--config=";
+  dprintConfigPath = lib.removePrefix dprintConfigOption (
+    lib.findFirst (lib.hasPrefix dprintConfigOption)
+      (throw "treefmt-config's dprint formatter no longer passes ${dprintConfigOption}")
+      configuration.config.settings.formatter.dprint.options
+  );
 in
 {
   treefmt = configuration.config.result;
 
   # The dprint config the docs module hands treefmt, so the editor formats Markdown, JSON, and
-  # TOML exactly as the commit gate checks them.
-  dprintConfig = lib.removePrefix dprintConfigOption (
-    lib.findFirst (lib.hasPrefix dprintConfigOption)
-      (throw "treefmt-config's dprint formatter no longer passes ${dprintConfigOption}")
-      configuration.config.settings.formatter.dprint.options
-  );
+  # TOML exactly as the commit gate checks them. A derivation of its own lets `nix build` fetch it.
+  dprintConfig = pkgs.runCommandLocal "dprint.json" { } ''
+    cp ${dprintConfigPath} "$out"
+  '';
 }
