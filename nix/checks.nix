@@ -1286,6 +1286,11 @@ in
           && lib.hasInfix (builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh) text
           && lib.hasInfix "SANDBOX_LIBRARY_DIR=${builtins.unsafeDiscardStringContext "${../scripts/sandbox}"}\n" text
         ) sandboxedAgentNames;
+      # SDK 2.x drops the x-api-key header Freehand's API-key sign-in needs. Pinning anthropic in the whole Python
+      # set, not only in Freehand's own list, keeps any dependency that later needs it on the same 1.x.
+      freehand-python-set-pins-anthropic-1 = lib.hasPrefix "1." (
+        freehandPackage.passthru.python.pkgs.anthropic.version or ""
+      );
       sandboxed-agent-binaries =
         lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${unstablePackages.pi-coding-agent}/bin/pi"}\n" (
           sandboxedLauncherText "pi"

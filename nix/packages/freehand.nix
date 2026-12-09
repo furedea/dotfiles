@@ -1,24 +1,30 @@
 {
   lib,
   fetchFromGitHub,
-  python3Packages,
+  python3,
   versionCheckHook,
 }:
 let
   # Freehand requires anthropic>=1.13,<2: SDK 2.x changes API-key authentication, and Anthropic-compatible
   # endpoints still need the x-api-key header (Freehand 0.1.2 changelog). nixpkgs-unstable carries 2.x, so pin
   # the newest 1.x, the release Freehand's own installer (`uv tool install`) resolves. Its dependencies match 2.x.
-  anthropic = python3Packages.anthropic.overridePythonAttrs {
-    version = "1.17.0";
-    src = fetchFromGitHub {
-      owner = "anthropics";
-      repo = "anthropic-sdk-python";
-      tag = "v1.17.0";
-      hash = "sha256-A4MOxZKCsc9LFiVDH1pL6ejDchOopJ4jHQiZQAwfbVU=";
+  # The pin replaces anthropic in the whole Python set, so a dependency that ever needs it gets the same 1.x.
+  python = python3.override {
+    self = python;
+    packageOverrides = _: super: {
+      anthropic = super.anthropic.overridePythonAttrs {
+        version = "1.17.0";
+        src = fetchFromGitHub {
+          owner = "anthropics";
+          repo = "anthropic-sdk-python";
+          tag = "v1.17.0";
+          hash = "sha256-A4MOxZKCsc9LFiVDH1pL6ejDchOopJ4jHQiZQAwfbVU=";
+        };
+      };
     };
   };
 in
-python3Packages.buildPythonApplication (finalAttrs: {
+python.pkgs.buildPythonApplication (finalAttrs: {
   pname = "freehand-ai";
   version = "0.1.4";
   pyproject = true;
@@ -30,12 +36,12 @@ python3Packages.buildPythonApplication (finalAttrs: {
     hash = "sha256-ksJ6s9HQshDNuz0rBtY/h3KhpDfGWm7uMWicz4s9T2o=";
   };
 
-  build-system = [ python3Packages.setuptools ];
+  build-system = [ python.pkgs.setuptools ];
 
   dependencies = [
-    anthropic
-    python3Packages.prompt-toolkit
-    python3Packages.rich
+    python.pkgs.anthropic
+    python.pkgs.prompt-toolkit
+    python.pkgs.rich
   ];
 
   pythonImportsCheck = [
@@ -45,6 +51,8 @@ python3Packages.buildPythonApplication (finalAttrs: {
 
   nativeInstallCheckInputs = [ versionCheckHook ];
   doInstallCheck = true;
+
+  passthru = { inherit python; };
 
   meta = {
     description = "Agent harness that leaves the decisions to the model";
