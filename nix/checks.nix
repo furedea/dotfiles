@@ -1396,15 +1396,9 @@ in
           overrides."deepseek/deepseek-v4.1-flash" == {
             maxTokens = 393216;
           };
-      # pi discovers an extension directory by its package.json, and the extension stays pinned in the store.
-      pi-command-code-extension-installed =
-        let
-          extension = home.home.file.".pi/agent/extensions/commandcode-provider".source;
-        in
-        lib.hasPrefix "0.3." extension.version
-        &&
-          (builtins.fromJSON (builtins.readFile "${extension}/package.json")).pi.extensions
-          == [ "./index.ts" ];
+      pi-command-code-extension-pinned =
+        lib.hasPrefix "0.3."
+          home.home.file.".pi/agent/extensions/commandcode-provider".source.version;
       mbp-system-evaluates = evaluatesToDerivation mbp;
       mba-system-evaluates = evaluatesToDerivation mba;
     };
@@ -1628,6 +1622,19 @@ in
           [ "$(cat "$mba/client-settings.json")" = '{not json' ]
           equals "$mba/keybindings.json" "$expectedMbaKeybindings"
 
+          touch "$out"
+        '';
+
+    # pi finds an extension directory by the entry points in its package.json, so the pinned package must still declare one.
+    pi-command-code-extension-entry =
+      pkgs.runCommand "pi-command-code-extension-entry"
+        {
+          nativeBuildInputs = [ pkgs.jq ];
+          extension = home.home.file.".pi/agent/extensions/commandcode-provider".source;
+        }
+        ''
+          jq -e '.pi.extensions == ["./index.ts"]' "$extension/package.json" >/dev/null
+          [ -f "$extension/index.ts" ]
           touch "$out"
         '';
 
