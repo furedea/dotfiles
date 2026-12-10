@@ -231,6 +231,7 @@ let
   # Written out here on purpose: the module's own list would make the check agree with itself.
   expectedModelApiHosts = [
     "api.anthropic.com"
+    "api.commandcode.ai"
     "api.deepseek.com"
     "api.openai.com"
     "auth.openai.com"
@@ -1379,6 +1380,31 @@ in
       # version the launcher was written against, not one that has been run on a Mac yet.
       sandbox-runtime-pinned-to-the-reviewed-version =
         unstablePackages.sandbox-runtime.version == "0.0.83";
+      # Without maxTokens pi caps output at the extension's 32768 and reasoning can use all of it; without a mapped
+      # value pi does not offer `max`. Written out here on purpose: the module's own values would agree with themselves.
+      pi-command-code-models =
+        let
+          overrides =
+            (builtins.fromJSON home.home.file.".pi/agent/models.json".text)
+            .providers.command-code.modelOverrides;
+        in
+        overrides."meta/muse-ember-1.1:free" == {
+          maxTokens = 524288;
+          thinkingLevelMap.max = "max";
+        }
+        &&
+          overrides."deepseek/deepseek-v4.1-flash" == {
+            maxTokens = 393216;
+          };
+      # pi discovers an extension directory by its package.json, and the extension stays pinned in the store.
+      pi-command-code-extension-installed =
+        let
+          extension = home.home.file.".pi/agent/extensions/commandcode-provider".source;
+        in
+        lib.hasPrefix "0.3." extension.version
+        &&
+          (builtins.fromJSON (builtins.readFile "${extension}/package.json")).pi.extensions
+          == [ "./index.ts" ];
       mbp-system-evaluates = evaluatesToDerivation mbp;
       mba-system-evaluates = evaluatesToDerivation mba;
     };
@@ -1601,6 +1627,48 @@ in
           [ ! -e "$mba/desktop-settings.json" ]
           [ "$(cat "$mba/client-settings.json")" = '{not json' ]
           equals "$mba/keybindings.json" "$expectedMbaKeybindings"
+
+          touch "$out"
+        '';
+
+    # pi rewrites settings.json itself, so the activation must add the levels and keep what pi or the owner saved.
+    pi-command-code-thinking-levels =
+      pkgs.runCommand "pi-command-code-thinking-levels"
+        {
+          nativeBuildInputs = [ pkgs.jq ];
+          activation = mbpHome.home.activation.piCommandCodeThinkingLevels.data;
+        }
+        ''
+          set -euo pipefail
+          activate() {
+            (
+              export HOME="$PWD/home"
+              eval "$activation"
+            )
+          }
+          settings="$PWD/home/.pi/agent/settings.json"
+          levels() { jq -c '.modelThinkingLevels' "$settings"; }
+
+          # A first run creates the file with both levels.
+          activate
+          [ "$(levels)" = '{"command-code/deepseek/deepseek-v4.1-flash":"high","command-code/meta/muse-ember-1.1:free":"max"}' ]
+
+          # Other keys survive, a level pi saved wins, and a repeat run changes nothing.
+          printf '{"defaultModel":"x","modelThinkingLevels":{"command-code/meta/muse-ember-1.1:free":"high","other/m":"low"}}' >"$settings"
+          activate
+          jq -e '.defaultModel == "x"
+            and .modelThinkingLevels["command-code/meta/muse-ember-1.1:free"] == "high"
+            and .modelThinkingLevels["command-code/deepseek/deepseek-v4.1-flash"] == "high"
+            and .modelThinkingLevels["other/m"] == "low"' "$settings" >/dev/null
+          before=$(sha256sum "$settings")
+          activate
+          [ "$(sha256sum "$settings")" = "$before" ]
+
+          # A file that is not JSON is left alone, and no temporary file stays behind.
+          printf '{not json' >"$settings"
+          activate 2>/dev/null
+          [ "$(cat "$settings")" = '{not json' ]
+          [ "$(ls "$PWD/home/.pi/agent")" = settings.json ]
 
           touch "$out"
         '';

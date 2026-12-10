@@ -40,6 +40,7 @@ let
     agentConfig = agent-config;
     srtPackage = unstable.sandbox-runtime;
   };
+  piCommandCode = import ../pi_command_code.nix { inherit lib pkgs; };
   sandboxedPi = sandboxedAgent.launcherFor {
     name = "pi";
     package = unstable.pi-coding-agent;
@@ -1044,6 +1045,10 @@ in
       run /bin/launchctl kickstart "gui/$(id -u)/${config.launchd.agents.harness-doctor.config.Label}" \
         || echo "harness-doctor: could not start the run after this switch" >&2
     '';
+    # pi owns ~/.pi/agent/settings.json, so merge the thinking levels in instead of linking the file.
+    piCommandCodeThinkingLevels = lib.hm.dag.entryAfter [
+      "linkGeneration"
+    ] piCommandCode.mergeThinkingLevels;
     zshCache = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       "${pkgs.zsh}/bin/zsh" -f \
         "${zshCacheBuilder}" \
@@ -1097,6 +1102,10 @@ in
   };
 
   home.file = {
+    # Command Code models in pi: the provider extension, and the output and thinking metadata its endpoint omits.
+    ".pi/agent/extensions/commandcode-provider".source = piCommandCode.extension;
+    ".pi/agent/models.json".text = builtins.toJSON piCommandCode.modelsJson;
+
     # Zsh startup files are store copies so worktree edits apply only after activation.
     ".zshrc".source = ../../zsh/zshrc;
     ".zshenv".source = ../../zsh/zshenv;

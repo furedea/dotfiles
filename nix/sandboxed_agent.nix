@@ -22,8 +22,10 @@ let
   # Model APIs the agents call, on top of the hosts Claude's sandbox allows.
   # pi signs in to ChatGPT (openai-codex), so it also reaches chatgpt.com and auth.openai.com; Freehand's
   # ChatGPT sign-in uses auth.openai.com and api.openai.com, and its API keys api.openai.com and api.anthropic.com.
+  # pi's Command Code provider reads its model list and sends every request through api.commandcode.ai.
   modelApiHosts = [
     "api.anthropic.com"
+    "api.commandcode.ai"
     "api.deepseek.com"
     "api.openai.com"
     "auth.openai.com"
