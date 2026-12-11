@@ -1,0 +1,11 @@
+#!/usr/bin/expect -f
+# Runs the command given as arguments on a new pseudo-terminal and exits with its status. Unlike
+# script(1), it needs no terminal on its own standard input, which a CI job or a hook does not have.
+set timeout 60
+spawn -noecho {*}$argv
+expect {
+  timeout { exit 124 }
+  eof {}
+}
+lassign [wait] _pid _spawn_id _os_error status
+exit $status
