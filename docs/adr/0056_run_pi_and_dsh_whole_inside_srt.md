@@ -105,6 +105,17 @@ has little internal documentation, so wrapping it whole is the only method used 
 - The launcher execs srt after opening the settings through a descriptor and removing the file, so
     it adds no process between the caller and the agent: signals reach srt directly and nothing is
     left in the temp directory.
+- pi, dsh, and Freehand are TUIs that put the terminal they inherit in raw mode (`tcsetattr`), which Seatbelt
+    denies on the `/dev/ttysNNN` the caller's terminal is named by (`setRawMode EPERM`). srt's `allowPty` would
+    allow it, but it opens read, write, and `ioctl` on every `/dev/ttys*`, and the terminals of the same user
+    are owner-writable: the agent could open another terminal and feed it keystrokes (`TIOCSTI`), which an
+    unsandboxed shell would run. The policy therefore does not set it (`nix/checks.nix` requires that). srt's
+    profile already allows `ioctl` on `/dev/tty`, which names only the controlling terminal of the process, so
+    the launcher hands over a terminal on stdin or stdout as `/dev/tty` and leaves any other stdio (an RPC
+    mode's pipes) and stderr as they are. No `/dev/ttys*` can be written to or given an `ioctl` (`tests/sandbox/enforcement.bats` checks this); reads stay open, as srt leaves them everywhere. Residual risk: the agent holds
+    the ioctl on its own controlling terminal, so it can still inject input there, which the shell that
+    started it reads after the agent exits. That is what srt allows every command it runs, and it is the
+    least a TUI needs.
 - Model credentials such as `~/.pi/agent/auth.json` and `~/.freehand/auth.json` stay readable: the agent itself reads them.
 
 ### Consequences

@@ -220,6 +220,19 @@ function exact_denies_json() {
   fi
 }
 
+# A TUI puts its terminal in raw mode with tcsetattr. srt's profile allows that ioctl on /dev/tty only, not on the
+# /dev/ttysNNN the caller's terminal is named by, and allowPty would open every /dev/ttys* of the user to the
+# agent, which could then feed keystrokes to an unsandboxed shell. So a terminal on stdin or stdout is handed over
+# as /dev/tty, which names only the controlling terminal of this process. Anything else (an RPC mode's pipes, a
+# file) is left as it is, and so is stderr.
+function use_controlling_terminal() {
+  [[ -t 0 || -t 1 ]] || return 0
+  # Without a controlling terminal, or one that cannot be opened, the agent keeps the descriptors it was given.
+  { : </dev/tty; } 2>/dev/null || return 0
+  [[ ! -t 0 ]] || exec 0</dev/tty
+  [[ ! -t 1 ]] || exec 1>/dev/tty
+}
+
 # Replaces the launcher with srt, which reads the settings file $1 through a descriptor opened before
 # the file is removed, so nothing is left behind and signals reach srt and the agent directly. The
 # arguments need no quoting: after "--", srt 0.0.83 single-quotes each one (dist/cli.js,
@@ -230,6 +243,7 @@ function exec_srt() {
   exec {_settings_fd}<"$1"
   rm -f "$1"
   shift
+  use_controlling_terminal
   PATH="$CALLER_PATH" exec "$SRT_BIN" --settings "/dev/fd/$_settings_fd" -- "$AGENT_BIN" "$@"
 }
 

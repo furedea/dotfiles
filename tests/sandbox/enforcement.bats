@@ -120,3 +120,54 @@ function run_agent_script() {
   [ "$status" -eq 0 ]
   [ "$output" = "$(printf '%s\n' 'a b' '$(echo x)' ';' '-c' '--help')" ]
 }
+
+# Runs a command on a pseudo-terminal, as in a terminal emulator, from $HOME/work. OUTER_TTY names that terminal.
+function run_on_tty() {
+  command -v expect >/dev/null || skip "expect is not installed"
+  cd "$HOME/work" || return 1
+  run --separate-stderr expect -f "$BATS_TEST_DIRNAME/test-helper/run_on_pty.exp" \
+    bash -c 'OUTER_TTY="$(tty)" && export OUTER_TTY && exec "$@"' _ "$@"
+}
+
+# Runs a shell snippet as the agent through the launcher, on a pseudo-terminal.
+function run_agent_script_on_tty() {
+  run_on_tty env \
+    SANDBOX_AGENT_NAME=pi \
+    SANDBOX_AGENT_BIN=/bin/bash \
+    SANDBOX_POLICY="$POLICY" \
+    SANDBOX_SRT_BIN="$(command -v srt)" \
+    SANDBOX_TOOLS_PATH="$(dirname "$(command -v jq)"):$(dirname "$(command -v git)"):/usr/bin:/bin" \
+    bash "$SCRIPT" -c "$1"
+}
+
+# What a TUI does at startup (pi: ProcessTerminal.start calls setRawMode, which is tcsetattr on the tty).
+@test "the agent can switch its terminal to raw mode" {
+  run_agent_script_on_tty 'echo started; /bin/stty raw && /bin/stty -raw && echo raw-ok'
+
+  echo "$output$stderr"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *started* && "$output" == *raw-ok* ]]
+}
+
+# The launcher's /dev/tty is what makes the switch possible: srt alone, with the terminal as the
+# terminal device it was started on, is denied the ioctl. The terminal is up (started is printed).
+@test "the terminal device srt inherits cannot be switched to raw mode" {
+  run_on_tty srt --settings "$POLICY" -- /bin/bash -c 'echo started; /bin/stty raw && echo raw-ok'
+
+  echo "$output$stderr"
+  [[ "$output" == *started* ]]
+  [[ "$output" != *raw-ok* ]]
+}
+
+# Raw mode must not cost the sandbox another terminal. srt leaves reads open, so the terminal device can be opened for
+# reading as before; what must stay denied is writing to it and any ioctl on it (TIOCSTI feeds a shell keystrokes).
+# shellcheck disable=SC2016
+@test "the agent can neither write to nor issue ioctls on a terminal device, its own named by path included" {
+  run_agent_script_on_tty 'echo started
+    if : >>"$OUTER_TTY"; then echo wrote; else echo write-denied; fi
+    if /bin/stty raw <"$OUTER_TTY"; then echo ioctl-ok; else echo ioctl-denied; fi'
+
+  echo "$output$stderr"
+  [[ "$output" == *started* && "$output" == *write-denied* && "$output" == *ioctl-denied* ]]
+  [[ "$output" != *wrote* && "$output" != *ioctl-ok* ]]
+}

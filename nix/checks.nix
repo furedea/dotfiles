@@ -301,6 +301,9 @@ let
           path: lib.hasPrefix stateDirPrefix path && builtins.elem path filesystem.denyWrite
         ) agent.managedPaths
         && !(builtins.elem agent.stateDir filesystem.denyWrite);
+      # allowPty would let the agent open every /dev/ttys* the user owns and inject input into an unsandboxed shell.
+      # The launcher hands the agent its own terminal as /dev/tty instead, which srt's profile already allows ioctl on.
+      "${name}-sandbox-opens-no-other-terminal" = !(policy.allowPty or false);
       "${name}-sandbox-has-no-broad-write-root" =
         !(builtins.any (root: builtins.elem root filesystem.allowWrite) [
           "/"
@@ -1490,9 +1493,10 @@ in
       # Claude's sandbox section is the declaration the sandboxed agents read; an overlay on it would split the two.
       sandbox-declaration-not-overlaid = composedAgentSettings.claude.sandbox == declaredSandbox;
       # The launcher is written against this srt: argument quoting after "--", settings read from /dev/fd/N,
-      # and the deny semantics, which only tests/sandbox/enforcement.bats (macOS, not in CI) exercises. A
-      # newer srt fails here until that file has been run on a Mac and this version is raised. It is the
-      # version the launcher was written against, not one that has been run on a Mac yet.
+      # the ioctl on /dev/tty that the terminal hand-over relies on, and the deny semantics, which only
+      # tests/sandbox/enforcement.bats (macOS, not in CI) exercises. A newer srt fails here until that file has
+      # been run on a Mac and this version is raised. It is the version the launcher was written against, not one
+      # that has been run on a Mac yet.
       sandbox-runtime-pinned-to-the-reviewed-version =
         unstablePackages.sandbox-runtime.version == "0.0.83";
       # Without maxTokens pi caps output at the extension's 32768 and reasoning can use all of it; without a mapped
