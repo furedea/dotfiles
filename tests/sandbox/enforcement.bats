@@ -159,12 +159,15 @@ function run_agent_script_on_tty() {
   [[ "$output" != *raw-ok* ]]
 }
 
-# Raw mode must not cost the sandbox another terminal: only /dev/tty gets the ioctl, and no /dev/ttys* can be opened.
+# Raw mode must not cost the sandbox another terminal. srt leaves reads open, so the terminal device can be opened for
+# reading as before; what must stay denied is writing to it and any ioctl on it (TIOCSTI feeds a shell keystrokes).
 # shellcheck disable=SC2016
-@test "the agent cannot open the terminal device it runs on, nor any other" {
-  run_agent_script_on_tty 'echo started; if : <"$OUTER_TTY"; then echo opened; else echo denied; fi'
+@test "the agent can neither write to nor issue ioctls on a terminal device, its own named by path included" {
+  run_agent_script_on_tty 'echo started
+    if : >>"$OUTER_TTY"; then echo wrote; else echo write-denied; fi
+    if /bin/stty raw <"$OUTER_TTY"; then echo ioctl-ok; else echo ioctl-denied; fi'
 
   echo "$output$stderr"
-  [[ "$output" == *started* && "$output" == *denied* ]]
-  [[ "$output" != *opened* ]]
+  [[ "$output" == *started* && "$output" == *write-denied* && "$output" == *ioctl-denied* ]]
+  [[ "$output" != *wrote* && "$output" != *ioctl-ok* ]]
 }
