@@ -241,6 +241,11 @@ directory they can neither read nor write, a socket directory they can only conn
 state directory, and the model APIs; a policy that lacks a required protection stops the launch
 ([ADR-0056](docs/adr/0056_run_pi_and_dsh_whole_inside_srt.md)).
 
+Home Manager enables pi's built-in `codemode` tool by merging `defaultTools: ["+codemode"]` and
+`codemode.mode: "on"` into `~/.pi/agent/settings.json` at activation, alongside the Command Code default
+model. Codemode scripts run in a QuickJS worker inside the same srt sandbox, and each tool a script calls
+goes through the same `tool_call`/`tool_result` hooks as a direct call, so no guard is bypassed.
+
 Servers without Nix use the bootstrap script in agent-config instead of the Home
 Manager module; it still reads host-specific settings from `~/.config/dotfiles/`.
 Verification state, hook decisions, and the other behavior of the source are
