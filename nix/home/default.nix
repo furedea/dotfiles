@@ -54,7 +54,8 @@ let
     package = unstable.callPackage ../packages/freehand.nix { };
   };
   # Replace llm-agents' ad-hoc signed Codex on T3's PATH with the signed release (ADR-0041).
-  t3codeUpstream = llm-agents.packages.${system}.t3code;
+  # T3 Code 0.1.15 until llm-agents ships it (nix/packages/t3code_pin.nix).
+  t3codeUpstream = import ../packages/t3code_pin.nix { inherit llm-agents system; };
   t3codePackage = t3codeUpstream.override {
     providerPackages = [
       codexPackage
