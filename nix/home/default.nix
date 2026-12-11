@@ -247,19 +247,37 @@ let
     # The user keeps these out of Spotlight through Search Privacy by hand; nix cannot write that SIP-protected list.
     ++
       map
-        (folder: {
-          name = "spotlight-skips-${folder}";
+        (entry: {
+          name = "spotlight-skips-${entry.name}";
           kind = "command";
           # A probe that runs over two minutes counts as indexed.
           argv = [
             (lib.getExe harnessDoctor.spotlightExcluded)
-            "${config.home.homeDirectory}/${folder}"
+            "${config.home.homeDirectory}/${entry.path}"
             (toString (2 * 60))
           ];
         })
         [
-          "ghq"
-          "go"
+          {
+            name = "ghq";
+            path = "ghq";
+          }
+          {
+            name = "go";
+            path = "go";
+          }
+          {
+            name = "pnpm";
+            path = "Library/pnpm";
+          }
+          {
+            name = "claude";
+            path = "Library/Application Support/Claude";
+          }
+          {
+            name = "codex";
+            path = "Library/Application Support/Codex";
+          }
         ]
     ++ [
       {

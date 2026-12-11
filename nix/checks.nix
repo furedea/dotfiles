@@ -446,8 +446,13 @@ let
     module = util.module_from_spec(spec)
     sys.modules["harness_doctor"] = module
     spec.loader.exec_module(module)
-    names = [check.name for check in module.load_config(Path(sys.argv[2])).checks]
-    assert names == ["agent-harness-verify", "macos-bats", "t3-tools", "spotlight-skips-ghq", "spotlight-skips-go", "launchd-jobs"], names
+    checks = module.load_config(Path(sys.argv[2])).checks
+    names = [check.name for check in checks]
+    assert names == ["agent-harness-verify", "macos-bats", "t3-tools", "spotlight-skips-ghq", "spotlight-skips-go", "spotlight-skips-pnpm", "spotlight-skips-claude", "spotlight-skips-codex", "launchd-jobs"], names
+    spotlight = [check for check in checks if check.name.startswith("spotlight-skips-")]
+    spotlight_paths = [check.argv[1].removeprefix("${home.home.homeDirectory}/") for check in spotlight]
+    assert spotlight_paths == ["ghq", "go", "Library/pnpm", "Library/Application Support/Claude", "Library/Application Support/Codex"], spotlight_paths
+    assert all(len(check.argv) == 3 for check in spotlight)
   '';
   # Only the stamp paths and wrapper are read here, so the doctor's interpreter is never evaluated.
   harnessDoctorFor =
