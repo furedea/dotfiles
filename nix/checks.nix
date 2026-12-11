@@ -1070,10 +1070,11 @@ in
         && !(home.programs.git.settings ? gpg)
         && !(home.programs.git.settings.user ? signingkey);
       # A global fsmonitor left one daemon per repository running (71 seen) and loaded fseventsd,
-      # while `git status` takes about 10 ms without it (Issue #586).
+      # while `git status` takes about 10 ms without it (Issue #586). It must be absent, not
+      # merely false, so the global config carries no fsmonitor setting at all.
       git-fsmonitor-off =
-        !(home.programs.git.settings.core.fsmonitor or false)
-        && (home.programs.git.settings.core.untrackedCache or false);
+        !(home.programs.git.settings.core ? fsmonitor)
+        && (home.programs.git.settings.core.untrackedCache or false) == true;
       ssh-identity-creation-left-to-user = !(home.home.activation ? sshKeyGen);
       zsh-cache-after-startup-links = home.home.activation.zshCache.after == [ "linkGeneration" ];
       global-language-toolchains = hasAll [
