@@ -101,6 +101,9 @@ let
   githubGatewayStateDir = "${config.xdg.stateHome}/agent-platform/gateway";
   githubGatewayRunDir = "${config.xdg.stateHome}/agent-platform/run";
   githubGatewaySocket = "${githubGatewayRunDir}/github-gateway.sock";
+  # The owner's decisions arrive here. It lives in the state directory, which the agent sandboxes deny, and never
+  # in the run directory whose agent socket they may connect to.
+  githubGatewayAdminSocket = "${githubGatewayStateDir}/admin.sock";
   githubGatewayConfigFile = "agent-platform/github-gateway.json";
   githubGatewayToken = {
     inherit (agentGithubToken) appId privateKeyPath intervalSecs;
@@ -113,6 +116,14 @@ let
       "pull_requests=write"
     ];
   };
+  # A push that changes a workflow waits for the owner's approval (`github-gateway admin approve <id>`). Only then does
+  # the Gateway mint this token, for the pushed repository alone, use it once, and revoke it. The regular token above
+  # never holds `workflows`.
+  githubGatewayStepUpPermissions = [
+    "contents=write"
+    "workflows=write"
+    "metadata=read"
+  ];
   # Agents started by launchd or T3 do not read .zshenv, so they receive the same opt-outs.
   telemetryOptOuts = {
     GH_TELEMETRY = "disabled";
@@ -421,6 +432,7 @@ in
     codexPackage
     sandboxedFreehand
     agentPlatformPackages.gh-gw
+    agentPlatformPackages.github-gateway
     sandboxedPi
     unstable.sandbox-runtime
     t3codePackage
@@ -1080,6 +1092,7 @@ in
     "dotfiles/bin/python3".source = automationPython;
     ${githubGatewayConfigFile}.text = builtins.toJSON {
       socket_path = githubGatewaySocket;
+      admin_socket_path = githubGatewayAdminSocket;
       gateway = {
         token_path = "${githubGatewayStateDir}/token";
         state_dir = "${githubGatewayStateDir}/state";
@@ -1089,6 +1102,17 @@ in
         app_login = "furedea-agent[bot]";
         github_api_url = "https://api.github.com";
         git_remote_template = "https://github.com/{repository}.git";
+        step_up.mint_command = [
+          "${mintGithubAppToken}"
+          "--format"
+          "raw"
+          "--repository"
+          "{name}"
+          (toString githubGatewayToken.appId)
+          githubGatewayToken.privateKeyPath
+          "{token_dir}"
+        ]
+        ++ githubGatewayStepUpPermissions;
       };
     };
     # Packages unpack into the shared virtual store outside the project, where the agent sandbox

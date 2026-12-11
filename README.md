@@ -199,6 +199,13 @@ which `GITHUB_GATEWAY_SOCKET` names for `gh-gw` in shells, Claude Code, Codex, a
 into `~/.local/state/agent-platform/gateway/token` every 15 minutes. Their logs are
 `~/Library/Logs/github-gateway.log` and `~/Library/Logs/github-gateway-token.log`.
 
+A push that changes `.github/workflows/` waits for the owner instead of going to GitHub. The owner approves
+it in a terminal with `github-gateway admin --config ~/.config/agent-platform/github-gateway.json approve <id>`
+(`list` and `show <id>` first; Touch ID confirms). Only then does the Gateway mint a token with
+`workflows=write` for that one repository, push once, and revoke it. The decision arrives on
+`~/.local/state/agent-platform/gateway/admin.sock`, which no agent sandbox may reach. The GitHub App needs the
+Workflows permission for the mint to succeed.
+
 #### Harness Doctor
 
 `harness-doctor` checks that the harness still works on this Mac, where CI cannot look
