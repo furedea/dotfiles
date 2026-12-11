@@ -96,8 +96,15 @@ let
     pkgs.jq
   ];
 
+  # unwrappedVersionQuery lets a lone `--version` run the agent without srt, from any directory. Only pi has been
+  # checked to print its version and exit before it reads a session, extension, or project file (T3 Code probes it
+  # that way from the home directory).
   launcherFor =
-    { name, package }:
+    {
+      name,
+      package,
+      unwrappedVersionQuery ? false,
+    }:
     pkgs.writeShellScriptBin name ''
       export SANDBOX_AGENT_NAME=${name}
       export SANDBOX_AGENT_BIN=${lib.getExe' package name}
@@ -105,6 +112,7 @@ let
       export SANDBOX_SRT_BIN=${lib.getExe srtPackage}
       export SANDBOX_TOOLS_PATH=${lib.makeBinPath tools}
       export SANDBOX_LIBRARY_DIR=${../scripts/sandbox}
+      export SANDBOX_VERSION_QUERY_UNWRAPPED=${if unwrappedVersionQuery then "1" else "0"}
       ${builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh}
     '';
 in

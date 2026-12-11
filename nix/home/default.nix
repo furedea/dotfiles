@@ -44,6 +44,7 @@ let
   sandboxedPi = sandboxedAgent.launcherFor {
     name = "pi";
     package = unstable.pi-coding-agent;
+    unwrappedVersionQuery = true;
   };
   sandboxedDsh = sandboxedAgent.launcherFor {
     name = "dsh";

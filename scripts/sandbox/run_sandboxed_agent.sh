@@ -11,6 +11,8 @@ readonly AGENT_NAME="${SANDBOX_AGENT_NAME:?SANDBOX_AGENT_NAME is required}"
 readonly AGENT_BIN="${SANDBOX_AGENT_BIN:?SANDBOX_AGENT_BIN is required}"
 readonly POLICY="${SANDBOX_POLICY:?SANDBOX_POLICY is required}"
 readonly SRT_BIN="${SANDBOX_SRT_BIN:?SANDBOX_SRT_BIN is required}"
+# Set to 1 only for an agent whose "--version" is known to exit before it reads anything (see is_version_query).
+readonly VERSION_QUERY_UNWRAPPED="${SANDBOX_VERSION_QUERY_UNWRAPPED:-0}"
 readonly TOOLS_PATH="${SANDBOX_TOOLS_PATH:?SANDBOX_TOOLS_PATH is required}"
 # The agent inherits the caller's PATH; only the steps before srt starts use TOOLS_PATH.
 readonly CALLER_PATH="$PATH"
@@ -256,9 +258,10 @@ function exec_srt() {
 # A host such as T3 Code probes the agent with exactly "--version" from the directory it was started in, which may be
 # the home directory, and the launch checks below refuse that directory. The agent prints its version and exits
 # before it reads a session, an extension, or a project file, and no other argument takes this path, so it runs
-# as it is, without srt, from wherever it was asked.
+# as it is, without srt, from wherever it was asked. Only an agent whose launcher opts in gets this: that behaviour
+# is checked for each agent separately.
 function is_version_query() {
-  (($# == 1)) && [[ "$1" == --version ]]
+  [[ "$VERSION_QUERY_UNWRAPPED" == 1 ]] && (($# == 1)) && [[ "$1" == --version ]]
 }
 
 function exec_version_query() {

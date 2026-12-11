@@ -210,11 +210,19 @@ setup() {
 @test "a version query runs the agent as it is, from any directory, without srt" {
   printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" "$PATH"\nexit 3\n' >|"$AGENT_STUB"
 
-  run_launcher_in "$HOME" --version
+  SANDBOX_VERSION_QUERY_UNWRAPPED=1 run_launcher_in "$HOME" --version
 
   [ "$status" -eq 3 ]
   [ "$output" = "$(printf '%s\n' --version "$CALLER_PATH")" ]
   [ ! -e "$FAKE_LOG_DIR/settings.json" ]
+}
+
+@test "a launcher that has not opted in refuses a version query from the home directory like any other" {
+  run_launcher_in "$HOME" --version
+  assert_not_started
+
+  SANDBOX_VERSION_QUERY_UNWRAPPED=0 run_launcher_in "$HOME" --version
+  assert_not_started
 }
 
 @test "only the lone argument --version skips the launch checks" {
@@ -222,7 +230,7 @@ setup() {
   for _args in "--version --help" "--help" "-v" "--version=1" ""; do
     # The word splitting builds the argument list.
     # shellcheck disable=SC2086
-    run_launcher_in "$HOME" $_args
+    SANDBOX_VERSION_QUERY_UNWRAPPED=1 run_launcher_in "$HOME" $_args
     assert_not_started
   done
 }
@@ -230,7 +238,7 @@ setup() {
 @test "a version query of a missing agent stops with a message" {
   rm "$AGENT_STUB"
 
-  run_launcher_in "$HOME" --version
+  SANDBOX_VERSION_QUERY_UNWRAPPED=1 run_launcher_in "$HOME" --version
 
   [ "$status" -ne 0 ]
   [[ "$stderr" == *"the agent is not executable"* ]]
