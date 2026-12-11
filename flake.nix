@@ -26,6 +26,7 @@
         agent-harness.follows = "agent-harness";
         nixpkgs.follows = "nixpkgs";
         nixpkgs-unstable.follows = "nixpkgs-unstable";
+        treefmt-config.follows = "treefmt-config";
       };
     };
     agent-platform = {
@@ -36,7 +37,7 @@
       };
     };
     treefmt-config = {
-      url = "github:furedea/treefmt-config/v0.1.0";
+      url = "github:furedea/treefmt-config/v0.1.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

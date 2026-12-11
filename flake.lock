@@ -10,14 +10,17 @@
         ],
         "nixpkgs-unstable": [
           "nixpkgs-unstable"
+        ],
+        "treefmt-config": [
+          "treefmt-config"
         ]
       },
       "locked": {
-        "lastModified": 1796697545,
-        "narHash": "sha256-Z5NpvUCKR7OIE3UK4aNUbbSyEXPaZtduWbDcsrCGh44=",
+        "lastModified": 1796953467,
+        "narHash": "sha256-IQvDon5aK4ACxin6o+6t3JWVEs4o2JpPkmKRUY0OfKg=",
         "owner": "furedea",
         "repo": "agent-config",
-        "rev": "78bd652e51c1257a5b587274aa41f4f07672341f",
+        "rev": "392d87ad4ea1661b44363e8be4f35b567c977802",
         "type": "github"
       },
       "original": {
@@ -37,11 +40,11 @@
         "nixpkgs-unstable": "nixpkgs-unstable"
       },
       "locked": {
-        "lastModified": 1796646364,
-        "narHash": "sha256-AhrynQFuLFPMjKrGLU04BYXTfWcgxWSDFjclNRxi7MY=",
+        "lastModified": 1796793948,
+        "narHash": "sha256-BH2Lk2GOEg8kqWgEWoS30qnv9k4uQZ8e208p5vKs+Po=",
         "owner": "furedea",
         "repo": "agent-harness",
-        "rev": "3b3ee77352e721e754da2517ad875d548062b12b",
+        "rev": "755ceb61e6433f834e4ccec9752274896c5a7243",
         "type": "github"
       },
       "original": {
@@ -60,11 +63,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796646371,
-        "narHash": "sha256-DnExidyV8EcHfKBFPypJp0a3bvTGsonWhcNe0x7ZhOE=",
+        "lastModified": 1796892342,
+        "narHash": "sha256-B6UlkePXiRL5wP7lyO2nKz3gkCJ5Fh51mZoHKbygLHY=",
         "owner": "furedea",
         "repo": "agent-platform",
-        "rev": "9a180e95c0499c2900f3dbef96f161751e50213c",
+        "rev": "eafb364ca98dcc4109636a35e8a1d237ffb2d450",
         "type": "github"
       },
       "original": {
@@ -321,16 +324,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796800639,
-        "narHash": "sha256-D45PaWGW/xg63o8VpzQ+DLt5Jn9s1snurc7v4I/hQ8U=",
+        "lastModified": 1796918871,
+        "narHash": "sha256-2whFLK4GA7sgT/0cd7vyOqWdZRzsdU+8dHMoicIDNRg=",
         "owner": "furedea",
         "repo": "treefmt-config",
-        "rev": "1ec8c67edb6fe5f24b76e849581bae35be96924e",
+        "rev": "2a83be66145362a17a1ca18f59f6a80f161bc178",
         "type": "github"
       },
       "original": {
         "owner": "furedea",
-        "ref": "v0.1.0",
+        "ref": "v0.1.1",
         "repo": "treefmt-config",
         "type": "github"
       }

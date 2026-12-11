@@ -266,6 +266,9 @@ let
             "~/.local/state/agent-platform/run/github-gateway.sock"
           ]
         && network.allowLocalBinding == declaredSandbox.network.allowLocalBinding;
+      # Only the owner decides a step-up approval, so no agent may connect to the admin socket.
+      "${name}-sandbox-never-allows-github-gateway-admin-socket" =
+        !(sandboxAllowsGatewayAdminSocket home network.allowUnixSockets);
       "${name}-sandbox-denies-agent-credentials" = includes [
         "~/.ssh"
         "~/.config/gh"
@@ -389,6 +392,22 @@ let
   agentGithubTokenJob = host: host.launchd.agents.agent-github-token.config;
   gatewayStateDir = host: "${host.xdg.stateHome}/agent-platform/gateway";
   gatewaySocket = host: "${host.xdg.stateHome}/agent-platform/run/github-gateway.sock";
+  gatewayAdminSocket = host: "${gatewayStateDir host}/admin.sock";
+  # The text refers to the mint script's store path; reading it as data needs the context dropped.
+  gatewayConfig =
+    host: builtins.fromJSON (builtins.unsafeDiscardStringContext (gatewayConfigFile host).text);
+  gatewayStepUpMintCommand = host: (gatewayConfig host).gateway.step_up.mint_command;
+  # Sandbox policies write the home directory as `~`, so the admin socket is looked for in both spellings, and
+  # anything below the Gateway's state directory counts as it.
+  sandboxAllowsGatewayAdminSocket =
+    host: allowedSockets:
+    let
+      stateDir = gatewayStateDir host;
+      tildeStateDir = "~/${lib.removePrefix "${host.home.homeDirectory}/" stateDir}";
+    in
+    builtins.any (
+      socket: lib.hasPrefix stateDir socket || lib.hasPrefix tildeStateDir socket
+    ) allowedSockets;
   gatewayTokenJob = host: host.launchd.agents.github-gateway-token.config;
   gatewayService = host: host.launchd.agents.github-gateway.config;
   gatewayConfigFile = host: host.xdg.configFile."agent-platform/github-gateway.json";
@@ -723,7 +742,6 @@ in
             host:
             let
               service = gatewayService host;
-              configFile = gatewayConfigFile host;
             in
             host.launchd.agents.github-gateway.enable
             &&
@@ -737,8 +755,9 @@ in
             # The Gateway runs git with the PATH it was started with.
             && builtins.elem "${pkgs.git}/bin" (lib.splitString ":" service.EnvironmentVariables.PATH)
             &&
-              builtins.fromJSON configFile.text == {
+              gatewayConfig host == {
                 socket_path = gatewaySocket host;
+                admin_socket_path = gatewayAdminSocket host;
                 gateway = {
                   token_path = "${gatewayStateDir host}/token";
                   state_dir = "${gatewayStateDir host}/state";
@@ -748,8 +767,98 @@ in
                   app_login = "furedea-agent[bot]";
                   github_api_url = "https://api.github.com";
                   git_remote_template = "https://github.com/{repository}.git";
+                  step_up.mint_command = [
+                    (builtins.head (gatewayStepUpMintCommand host))
+                    "--format"
+                    "raw"
+                    "--repository"
+                    "{name}"
+                    "5354507"
+                    "${host.home.homeDirectory}/.ssh/github_app.pem"
+                    "{token_dir}"
+                    "contents=write"
+                    "workflows=write"
+                    "metadata=read"
+                  ];
                 };
               }
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      # A workflow-changing push waits for the owner, so the token agents' pushes use never holds `workflows`.
+      github-gateway-regular-token-has-no-workflows =
+        builtins.all
+          (
+            host:
+            !(builtins.any (lib.hasPrefix "workflows=") (
+              (gatewayTokenJob host).ProgramArguments ++ (agentGithubTokenJob host).ProgramArguments
+            ))
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      # `workflows=write` exists only in the step-up mint command, which also limits the token to one repository.
+      github-gateway-workflows-write-only-in-step-up =
+        builtins.all
+          (
+            host:
+            let
+              mintCommand = gatewayStepUpMintCommand host;
+              inherit ((gatewayConfig host)) gateway;
+              withoutStepUp = (gatewayConfig host) // {
+                gateway = removeAttrs gateway [ "step_up" ];
+              };
+            in
+            lib.hasSuffix "-mint_github_app_token" (builtins.head mintCommand)
+            && builtins.elem "workflows=write" mintCommand
+            && builtins.elem "--repository" mintCommand
+            && builtins.elem "{name}" mintCommand
+            && !(lib.hasInfix "workflows" (builtins.toJSON withoutStepUp))
+            && !(builtins.any (agent: builtins.any (lib.hasInfix "workflows") agent.config.ProgramArguments) (
+              builtins.attrValues host.launchd.agents
+            ))
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      # The admin socket decides approvals: it must be a second socket outside the run directory that agents reach.
+      github-gateway-admin-socket-is-private-to-the-gateway =
+        builtins.all
+          (
+            host:
+            let
+              config = gatewayConfig host;
+            in
+            config.admin_socket_path == gatewayAdminSocket host
+            && config.admin_socket_path != config.socket_path
+            && lib.hasPrefix "${gatewayStateDir host}/" config.admin_socket_path
+            && !(lib.hasPrefix "${dirOf config.socket_path}/" config.admin_socket_path)
+          )
+          [
+            mbpHome
+            mbaHome
+          ];
+      # Claude and Codex take their socket lists from agent-config; the sandboxed agents are checked per policy.
+      github-gateway-admin-socket-in-no-agent-sandbox =
+        !(sandboxAllowsGatewayAdminSocket home (claudeSettings.sandbox.network.allowUnixSockets or [ ]))
+        && !(sandboxAllowsGatewayAdminSocket home (
+          builtins.attrNames (codexSettings.permissions.guarded.network.unix_sockets or { })
+        ));
+      # The Gateway keeps approvals and its token below this directory, and creates the admin socket in it.
+      github-gateway-state-dir-is-created-private =
+        builtins.all
+          (
+            host:
+            let
+              activation = host.home.activation.githubGatewayDirectories.data;
+              stateDir = gatewayStateDir host;
+            in
+            lib.hasInfix ''mkdir -p "${stateDir}"'' activation
+            && lib.hasInfix ''chmod 0700 "${stateDir}"'' activation
           )
           [
             mbpHome

@@ -13,6 +13,8 @@ readonly API_VERSION="2022-11-28"
 readonly JWT_BACKDATE_SECS=60
 readonly JWT_LIFETIME_SECS=540
 readonly REPOSITORIES_PER_PAGE=100
+# A repository name as GitHub allows it, without the owner.
+readonly REPOSITORY_NAME_PATTERN='^[A-Za-z0-9._-]+$'
 readonly METADATA_READ_REQUEST='{"permissions":{"metadata":"read"}}'
 
 function usage() {
@@ -42,6 +44,8 @@ Options:
     --public-only: limit the token to the installation's public repositories. A temporary
         metadata=read token lists them and is revoked; a failed listing or no public repository
         fails the run instead of minting a token for every repository.
+    --repository NAME: limit the token to the one repository NAME, given without its owner.
+        It cannot be combined with --public-only.
     --help, -h: print this
 EOF
 }
@@ -49,6 +53,7 @@ EOF
 function main() {
   local _format=gh
   local _is_public_only=false
+  local _repository=""
   while [[ "$#" -gt 0 ]]; do
     case "$1" in
       --help | -h)
@@ -67,6 +72,14 @@ function main() {
         _is_public_only=true
         shift
         ;;
+      --repository)
+        if [[ ! "${2:-}" =~ $REPOSITORY_NAME_PATTERN ]]; then
+          usage >&2
+          exit 1
+        fi
+        _repository="$2"
+        shift 2
+        ;;
       -*)
         usage >&2
         exit 1
@@ -74,7 +87,8 @@ function main() {
       *) break ;;
     esac
   done
-  if [[ "$#" -lt 4 || ! "$1" =~ ^[1-9][0-9]*$ ]] || ! are_permissions "${@:4}"; then
+  if [[ "$#" -lt 4 || ! "$1" =~ ^[1-9][0-9]*$ ]] || ! are_permissions "${@:4}" ||
+    [[ "$_is_public_only" == true && -n "$_repository" ]]; then
     usage >&2
     exit 1
   fi
@@ -83,6 +97,9 @@ function main() {
   local _target_dir="$3"
   local _request
   _request=$(permissions_request "${@:4}")
+  if [[ -n "$_repository" ]]; then
+    _request=$(limited_to_repository "$_request" "$_repository")
+  fi
 
   local _jwt
   _jwt=$(app_jwt "$_app_id" "$_private_key")
@@ -167,6 +184,12 @@ function limited_to_repositories() {
   local _request="$1"
   local _repository_ids="$2"
   jq -c --arg ids "$_repository_ids" '. + {repository_ids: ($ids | split("\n") | map(tonumber))}' <<<"$_request"
+}
+
+function limited_to_repository() {
+  local _request="$1"
+  local _repository="$2"
+  jq -c --arg name "$_repository" '. + {repositories: [$name]}' <<<"$_request"
 }
 
 # Listing repositories needs an installation token, so a metadata=read one is minted for it and
