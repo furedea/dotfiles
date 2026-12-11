@@ -177,14 +177,20 @@ function run_agent_script_on_tty() {
 # A second terminal of the user, kept open while a spec runs; its device path is in OTHER_TTY.
 function open_other_terminal() {
   command -v expect >/dev/null || skip "expect is not installed"
-  local _file="$BATS_TEST_TMPDIR/other_tty"
+  local -r _file="$BATS_TEST_TMPDIR/other_tty"
+  # OTHER_TERMINAL_PID is read by teardown, so it is deliberately not local.
   expect -c "spawn -noecho /bin/sh -c {tty >$_file; exec sleep 60}; set timeout 70; expect eof" >/dev/null 2>&1 &
   OTHER_TERMINAL_PID=$!
-  local _tries=0
-  until [ -s "$_file" ] || ((++_tries > 100)); do sleep 0.1; done
-  [ -s "$_file" ]
+  wait_for_content "$_file"
   OTHER_TTY="$(cat "$_file")"
   export OTHER_TTY
+}
+
+# Waits up to ten seconds for the file $1 to hold something.
+function wait_for_content() {
+  local _tries=0
+  until [ -s "$1" ] || ((++_tries > 100)); do sleep 0.1; done
+  [ -s "$1" ]
 }
 
 teardown() {
