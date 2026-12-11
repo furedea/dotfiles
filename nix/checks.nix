@@ -1282,6 +1282,12 @@ in
             "mbp"
             "mba"
           ];
+      # nix/packages/t3code_pin.nix holds T3 Code at 0.1.15 until llm-agents ships it. This fails once llm-agents
+      # reaches 0.1.15: delete the pin and this check, and use llm-agents' t3code directly.
+      t3code-pin-still-needed =
+        lib.versionOlder inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.t3code.version
+          "0.1.15";
+      t3code-pinned-to-0-1-15 = t3Package.version == "0.1.15" && t3DesktopPackage.version == "0.1.15";
       t3-service-only-on-mbp =
         mbpHome.launchd.agents ? t3-server && !(mbaHome.launchd.agents ? t3-server);
       t3-service-login-launcher =
