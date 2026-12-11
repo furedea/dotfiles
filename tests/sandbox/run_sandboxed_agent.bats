@@ -67,6 +67,13 @@ setup() {
   [ "$(settings '.network.allowedDomains | index("api.openai.com") != null')" = true ]
 }
 
+@test "every terminal device but the controlling one is read-denied, whatever the policy says" {
+  run_launcher_in "$WORK"
+
+  [ "$(settings '.filesystem.denyRead | index("/dev/ttys*") != null')" = true ]
+  [ "$(settings '.filesystem.denyRead | index("/dev/tty") == null')" = true ]
+}
+
 # An RPC mode talks to the agent over pipes: nothing there may be replaced by the terminal.
 @test "standard input that is not a terminal reaches the agent unchanged" {
   printf '#!/usr/bin/env bash\ncat\n' >|"$AGENT_STUB"

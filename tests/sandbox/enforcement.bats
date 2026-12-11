@@ -159,15 +159,55 @@ function run_agent_script_on_tty() {
   [[ "$output" != *raw-ok* ]]
 }
 
-# Raw mode must not cost the sandbox another terminal. srt leaves reads open, so the terminal device can be opened for
-# reading as before; what must stay denied is writing to it and any ioctl on it (TIOCSTI feeds a shell keystrokes).
+# Raw mode must not cost the sandbox another terminal. The terminal device is denied reads (srt allows them by default,
+# so another terminal's keystrokes could be taken), writes, and any ioctl, the agent's own terminal named by its path
+# included: the agent reaches it only as /dev/tty.
 # shellcheck disable=SC2016
-@test "the agent can neither write to nor issue ioctls on a terminal device, its own named by path included" {
+@test "the agent can neither read, write to, nor issue ioctls on a terminal device, its own named by path included" {
   run_agent_script_on_tty 'echo started
+    if : <"$OUTER_TTY"; then echo read-ok; else echo read-denied; fi
     if : >>"$OUTER_TTY"; then echo wrote; else echo write-denied; fi
     if /bin/stty raw <"$OUTER_TTY"; then echo ioctl-ok; else echo ioctl-denied; fi'
 
   echo "$output$stderr"
-  [[ "$output" == *started* && "$output" == *write-denied* && "$output" == *ioctl-denied* ]]
-  [[ "$output" != *wrote* && "$output" != *ioctl-ok* ]]
+  [[ "$output" == *started* && "$output" == *read-denied* && "$output" == *write-denied* && "$output" == *ioctl-denied* ]]
+  [[ "$output" != *wrote* && "$output" != *ioctl-ok* && "$output" != *read-ok* ]]
+}
+
+# A second terminal of the user, kept open while a spec runs; its device path is in OTHER_TTY.
+function open_other_terminal() {
+  command -v expect >/dev/null || skip "expect is not installed"
+  local _file="$BATS_TEST_TMPDIR/other_tty"
+  expect -c "spawn -noecho /bin/sh -c {tty >$_file; exec sleep 60}; set timeout 70; expect eof" >/dev/null 2>&1 &
+  OTHER_TERMINAL_PID=$!
+  local _tries=0
+  until [ -s "$_file" ] || ((++_tries > 100)); do sleep 0.1; done
+  [ -s "$_file" ]
+  OTHER_TTY="$(cat "$_file")"
+  export OTHER_TTY
+}
+
+teardown() {
+  [ -z "${OTHER_TERMINAL_PID:-}" ] || kill "$OTHER_TERMINAL_PID" 2>/dev/null || true
+}
+
+# shellcheck disable=SC2016
+@test "the agent cannot open another terminal of the user, which would let it take that terminal's keystrokes" {
+  open_other_terminal
+
+  run_agent_script_on_tty 'echo started
+    if : <"$OTHER_TTY"; then echo other-opened; else echo other-denied; fi'
+
+  echo "$output$stderr"
+  [[ "$output" == *started* && "$output" == *other-denied* ]]
+  [[ "$output" != *other-opened* ]]
+}
+
+# The terminal size is an ioctl, and the device path of stderr is denied it, so stderr is handed over as /dev/tty too.
+# shellcheck disable=SC2016
+@test "the agent can read the terminal size through its standard error" {
+  run_agent_script_on_tty 'echo started; /bin/stty size <&2 >/dev/null && echo size-ok'
+
+  echo "$output$stderr"
+  [[ "$output" == *started* && "$output" == *size-ok* ]]
 }

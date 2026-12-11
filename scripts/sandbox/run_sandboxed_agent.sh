@@ -29,6 +29,9 @@ readonly REQUIRED_DENY_WRITE='[
   "~/**/.git/hooks",
   "~/**/.git/worktrees/*/config.worktree"
 ]'
+# srt reads every terminal device by default, so the agent could take the keystrokes meant for another terminal
+# of the user. Only /dev/tty, the controlling terminal handed over below, stays usable.
+readonly DENY_READ_OTHER_TERMINALS='["/dev/ttys*"]'
 # Directories no agent may be launched from, besides every path in the two lists above.
 readonly PROTECTED_LAUNCH_DIRS='["~/.config/git","~/Library/LaunchAgents"]'
 
@@ -109,8 +112,10 @@ function git_common_dir() {
 # The policy with the launch directory $1 and the Git directory $2 (or empty) as write roots, and the
 # JSON array $3 of exact paths added to the write denies.
 function compose_settings() {
-  jq --arg launch_dir "$1" --arg git_dir "$2" --argjson exact_denies "$3" '
+  jq --arg launch_dir "$1" --arg git_dir "$2" --argjson exact_denies "$3" \
+    --argjson other_terminals "$DENY_READ_OTHER_TERMINALS" '
     .filesystem.allowWrite += [$launch_dir]
+    | .filesystem.denyRead += $other_terminals
     # Repositories below the launch directory, wherever it is: srt adds only the hooks and config of
     # a .git it finds there, not those of submodules and worktrees.
     | .filesystem.denyWrite += [
@@ -231,6 +236,7 @@ function use_controlling_terminal() {
   { : </dev/tty; } 2>/dev/null || return 0
   [[ ! -t 0 ]] || exec 0</dev/tty
   [[ ! -t 1 ]] || exec 1>/dev/tty
+  [[ ! -t 2 ]] || exec 2>/dev/tty
 }
 
 # Replaces the launcher with srt, which reads the settings file $1 through a descriptor opened before

@@ -111,11 +111,17 @@ has little internal documentation, so wrapping it whole is the only method used 
     are owner-writable: the agent could open another terminal and feed it keystrokes (`TIOCSTI`), which an
     unsandboxed shell would run. The policy therefore does not set it (`nix/checks.nix` requires that). srt's
     profile already allows `ioctl` on `/dev/tty`, which names only the controlling terminal of the process, so
-    the launcher hands over a terminal on stdin or stdout as `/dev/tty` and leaves any other stdio (an RPC
-    mode's pipes) and stderr as they are. No `/dev/ttys*` can be written to or given an `ioctl` (`tests/sandbox/enforcement.bats` checks this); reads stay open, as srt leaves them everywhere. Residual risk: the agent holds
-    the ioctl on its own controlling terminal, so it can still inject input there, which the shell that
-    started it reads after the agent exits. That is what srt allows every command it runs, and it is the
-    least a TUI needs.
+    the launcher hands over a terminal on stdin, stdout, or stderr as `/dev/tty` and leaves any other stdio (an RPC
+    mode's pipes) as it is. srt reads every path by default, so the launcher also adds `/dev/ttys*` to the read
+    denies of the composed policy: the agent can neither open another terminal of the user to take its keystrokes
+    nor name its own by path, and a terminal on stderr is handed over too because the ioctl that reads the terminal
+    size is denied on its device path. No `/dev/ttys*` can be read, written to, or given an `ioctl`
+    (`tests/sandbox/enforcement.bats` checks this). Residual risk: the agent holds the ioctl on its own
+    controlling terminal, so it can still inject input there (`TIOCSTI`), which the shell that started it reads
+    after the agent exits. That is what srt allows every command it runs, and it is the least a TUI needs. Running
+    srt under a throwaway pseudo-terminal allocated outside the sandbox would close it, but macOS `script(1)`
+    cannot do that: it imports no `signal`, `sigaction`, or `kill`, so a resize (`SIGWINCH`) never reaches the
+    inner terminal and signals are not forwarded. A broker that forwards both is a separate change.
 - Model credentials such as `~/.pi/agent/auth.json` and `~/.freehand/auth.json` stay readable: the agent itself reads them.
 
 ### Consequences
