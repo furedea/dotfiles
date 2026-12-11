@@ -67,6 +67,12 @@ setup() {
   [ "$(settings '.network.allowedDomains | index("api.openai.com") != null')" = true ]
 }
 
+@test "the terminal permission of the policy reaches srt" {
+  run_launcher_in "$WORK"
+
+  [ "$(settings '.allowPty')" = true ]
+}
+
 @test "outside a repository no Git directory is added" {
   run_launcher_in "$WORK"
 

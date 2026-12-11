@@ -301,6 +301,9 @@ let
           path: lib.hasPrefix stateDirPrefix path && builtins.elem path filesystem.denyWrite
         ) agent.managedPaths
         && !(builtins.elem agent.stateDir filesystem.denyWrite);
+      # The agents are interactive TUIs: without a pty rule Seatbelt denies tcsetattr on the inherited terminal,
+      # so pi stops at startup with "setRawMode EPERM".
+      "${name}-sandbox-allows-the-terminal-it-runs-on" = (policy.allowPty or false) == true;
       "${name}-sandbox-has-no-broad-write-root" =
         !(builtins.any (root: builtins.elem root filesystem.allowWrite) [
           "/"

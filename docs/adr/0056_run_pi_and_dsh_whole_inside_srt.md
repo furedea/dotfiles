@@ -105,6 +105,11 @@ has little internal documentation, so wrapping it whole is the only method used 
 - The launcher execs srt after opening the settings through a descriptor and removing the file, so
     it adds no process between the caller and the agent: signals reach srt directly and nothing is
     left in the temp directory.
+- The policy sets srt's `allowPty`, because all three agents are TUIs that put the terminal they inherit in raw
+    mode, and Seatbelt otherwise denies that (`setRawMode EPERM`). srt then adds `(allow pseudo-tty)` and read, write,
+    and `ioctl` on `/dev/ptmx` and `/dev/ttys*`: the agent and its children can allocate a pty and drive any
+    terminal device the user owns, not only their own. They already hold their own terminal; the added reach is
+    other ttys, not files or the network.
 - Model credentials such as `~/.pi/agent/auth.json` and `~/.freehand/auth.json` stay readable: the agent itself reads them.
 
 ### Consequences

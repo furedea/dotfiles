@@ -120,3 +120,30 @@ function run_agent_script() {
   [ "$status" -eq 0 ]
   [ "$output" = "$(printf '%s\n' 'a b' '$(echo x)' ';' '-c' '--help')" ]
 }
+
+# Runs a shell snippet as the agent on a pseudo-terminal, as in a terminal emulator, from $HOME/work.
+function run_agent_script_on_tty() {
+  cd "$HOME/work" || return 1
+  run --separate-stderr script -q /dev/null env \
+    SANDBOX_AGENT_NAME=pi \
+    SANDBOX_AGENT_BIN=/bin/bash \
+    SANDBOX_POLICY="$POLICY" \
+    SANDBOX_SRT_BIN="$(command -v srt)" \
+    SANDBOX_TOOLS_PATH="$(dirname "$(command -v jq)"):$(dirname "$(command -v git)"):/usr/bin:/bin" \
+    bash "$SCRIPT" -c "$1"
+}
+
+# What a TUI does at startup (pi: ProcessTerminal.start calls setRawMode, which is tcsetattr on the tty).
+@test "the agent can switch its terminal to raw mode" {
+  run_agent_script_on_tty '/bin/stty raw && /bin/stty -raw'
+
+  [ "$status" -eq 0 ]
+}
+
+@test "without allowPty the terminal cannot be switched to raw mode" {
+  jq 'del(.allowPty)' "$POLICY" >|"$POLICY.new" && mv "$POLICY.new" "$POLICY"
+
+  run_agent_script_on_tty '/bin/stty raw'
+
+  [ "$status" -ne 0 ]
+}
