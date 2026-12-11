@@ -253,7 +253,21 @@ function exec_srt() {
   PATH="$CALLER_PATH" exec "$SRT_BIN" --settings "/dev/fd/$_settings_fd" -- "$AGENT_BIN" "$@"
 }
 
+# A host such as T3 Code probes the agent with exactly "--version" from the directory it was started in, which may be
+# the home directory, and the launch checks below refuse that directory. The agent prints its version and exits
+# before it reads a session, an extension, or a project file, and no other argument takes this path, so it runs
+# as it is, without srt, from wherever it was asked.
+function is_version_query() {
+  (($# == 1)) && [[ "$1" == --version ]]
+}
+
+function exec_version_query() {
+  require_executable "the agent" "$AGENT_BIN"
+  PATH="$CALLER_PATH" exec "$AGENT_BIN" --version
+}
+
 function main() {
+  ! is_version_query "$@" || exec_version_query
   # srt marks the processes it runs. A second srt cannot be applied inside one on macOS, and running the
   # agent without it would depend on the outer policy, so say so instead of failing inside srt.
   [[ "${SANDBOX_RUNTIME:-}" != 1 ]] || fail "already inside an srt sandbox; start $AGENT_NAME from outside it"

@@ -105,6 +105,15 @@ has little internal documentation, so wrapping it whole is the only method used 
 - The launcher execs srt after opening the settings through a descriptor and removing the file, so
     it adds no process between the caller and the agent: signals reach srt directly and nothing is
     left in the temp directory.
+- A host that probes the agent runs `pi --version` from the directory it was started in, and T3 Code's server
+    (a launchd agent with the home directory as its working directory) does so to show whether pi is installed, so
+    the launch directory check would refuse the probe. The launcher therefore runs the agent without srt when its
+    only argument is exactly `--version`: the agent prints its version and exits before it reads a session, an
+    extension, or a project file. Every other argument list, `--help` included, takes the full path and keeps the
+    refusal of the home directory. T3 Code's other pi launches use a directory of their own: the status
+    discovery runs in `pi-status-probe` under its cache directory, and text generation and sessions in the
+    project's directory (T3 Code 0.1.15, `packages/provider-pi`). A session that T3 Code starts with no project
+    directory would fall back to the home directory and be refused, as intended.
 - pi, dsh, and Freehand are TUIs that put the terminal they inherit in raw mode (`tcsetattr`), which Seatbelt
     denies on the `/dev/ttysNNN` the caller's terminal is named by (`setRawMode EPERM`). srt's `allowPty` would
     allow it, but it opens read, write, and `ioctl` on every `/dev/ttys*`, and the terminals of the same user

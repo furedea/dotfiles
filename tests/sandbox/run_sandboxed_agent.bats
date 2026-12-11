@@ -204,6 +204,38 @@ setup() {
   assert_not_started
 }
 
+# T3 Code probes pi with "--version" from the home directory its server was started in.
+# The stub expands its variables when it runs, not here.
+# shellcheck disable=SC2016
+@test "a version query runs the agent as it is, from any directory, without srt" {
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" "$PATH"\nexit 3\n' >|"$AGENT_STUB"
+
+  run_launcher_in "$HOME" --version
+
+  [ "$status" -eq 3 ]
+  [ "$output" = "$(printf '%s\n' --version "$CALLER_PATH")" ]
+  [ ! -e "$FAKE_LOG_DIR/settings.json" ]
+}
+
+@test "only the lone argument --version skips the launch checks" {
+  local _args
+  for _args in "--version --help" "--help" "-v" "--version=1" ""; do
+    # The word splitting builds the argument list.
+    # shellcheck disable=SC2086
+    run_launcher_in "$HOME" $_args
+    assert_not_started
+  done
+}
+
+@test "a version query of a missing agent stops with a message" {
+  rm "$AGENT_STUB"
+
+  run_launcher_in "$HOME" --version
+
+  [ "$status" -ne 0 ]
+  [[ "$stderr" == *"the agent is not executable"* ]]
+}
+
 @test "a launch directory that is, holds, or lies inside a protected path stops the launch" {
   local _dir
   for _dir in .ssh .config .config/gh .config/gh/nested .config/git .local/state .local/state/agent-harness/audit Library/LaunchAgents; do
