@@ -201,6 +201,7 @@ let
       {
         name = "agent-harness-verify";
         kind = "command";
+        # Without --provider, verify checks every provider's files, including disabled ones.
         argv = [
           "${agentHarnessPackage}/bin/agent-harness"
           "verify"
@@ -208,7 +209,13 @@ let
           "${agentSource}"
           "--prefix"
           config.home.homeDirectory
-        ];
+        ]
+        ++ lib.concatLists (
+          map (provider: [
+            "--provider"
+            provider
+          ]) config.programs.agent-harness.enabledProviders
+        );
       }
       {
         name = "macos-bats";

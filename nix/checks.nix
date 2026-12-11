@@ -449,6 +449,12 @@ let
     checks = module.load_config(Path(sys.argv[2])).checks
     names = [check.name for check in checks]
     assert names == ["agent-harness-verify", "macos-bats", "t3-tools", "spotlight-skips-ghq", "spotlight-skips-go", "spotlight-skips-pnpm", "spotlight-skips-claude", "spotlight-skips-codex", "launchd-jobs"], names
+    verify = next(check for check in checks if check.name == "agent-harness-verify")
+    verify_providers = [
+        verify.argv[i + 1] for i, arg in enumerate(verify.argv[:-1]) if arg == "--provider"
+    ]
+    assert verify_providers == ${builtins.toJSON agentHarness.enabledProviders}, verify_providers
+    assert "devin" not in verify_providers, verify_providers
     spotlight = [check for check in checks if check.name.startswith("spotlight-skips-")]
     spotlight_paths = [check.argv[1].removeprefix("${home.home.homeDirectory}/") for check in spotlight]
     assert spotlight_paths == ["ghq", "go", "Library/pnpm", "Library/Application Support/Claude", "Library/Application Support/Codex"], spotlight_paths
