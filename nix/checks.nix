@@ -545,23 +545,27 @@ let
         }
       ];
     };
+    # The fallback must name an enabled provider: T3 keeps the default selection when the
+    # fallback provider is disabled, so the disabled Codex entry could never be selected.
     fallbackModelSelection = {
-      instanceId = "codex";
-      model = "gpt-6.2-sol";
+      instanceId = "claudeAgent";
+      model = "claude-sonnet-5-5";
       options = [
         {
-          id = "reasoningEffort";
+          id = "effort";
           value = "medium";
         }
       ];
     };
-    defaultRuntimeMode = "auto";
+    defaultRuntimeMode = "full-access";
     snoozeLimitedThreads = true;
     autoResumeLimitedThreads = true;
     addProjectBaseDirectory = "~/ghq";
     ghqCloneLayout = true;
     removeAgentCreditsOnMerge = true;
     pullRequestMergeMethod = "squash";
+    # Paired with defaultRuntimeMode above: full-access would pass dangerFullAccess to Codex.
+    providerInstances.codex.enabled = false;
   };
   t3Fixtures = {
     keybindings = pkgs.writeText "keybindings.json" (
@@ -580,8 +584,14 @@ let
     );
     serverSettings = builtins.toJSON {
       providerInstances.antigravity.driver = "antigravity";
+      # UI-enabled Codex with unmanaged keys: the merge must disable it and keep the rest.
+      providerInstances.codex = {
+        driver = "codex";
+        displayName = "Codex";
+        enabled = true;
+      };
       idleCompaction = "onReturn";
-      defaultRuntimeMode = "full-access";
+      defaultRuntimeMode = "auto";
       storageCleanup = {
         worktreeOnMerge = false;
         worktreeOnArchive = true;
@@ -615,7 +625,15 @@ let
     mbpServerSettings = builtins.toJSON (
       t3ManagedServerSettings
       // {
-        providerInstances.antigravity.driver = "antigravity";
+        # The deep merge keeps the fixture's unmanaged provider keys, spelled out in full here.
+        providerInstances = {
+          antigravity.driver = "antigravity";
+          codex = {
+            driver = "codex";
+            displayName = "Codex";
+            enabled = false;
+          };
+        };
         idleCompaction = "onReturn";
         storageCleanup = {
           worktreeOnMerge = true;
