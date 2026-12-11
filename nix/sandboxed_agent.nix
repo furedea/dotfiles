@@ -121,6 +121,9 @@ let
       name,
       package,
       unwrappedVersionQuery ? false,
+      # srt blocks com.apple.pasteboard.1, which keeps a sandboxed agent from reading clipboard secrets with
+      # pbpaste, so pi copies from its TUI by write-only OSC 52 instead; a caller's own value wins over the default.
+      osc52Clipboard ? false,
     }:
     pkgs.writeShellScriptBin name ''
       export SANDBOX_AGENT_NAME=${name}
@@ -130,6 +133,7 @@ let
       export SANDBOX_TOOLS_PATH=${lib.makeBinPath tools}
       export SANDBOX_LIBRARY_DIR=${../scripts/sandbox}
       export SANDBOX_VERSION_QUERY_UNWRAPPED=${if unwrappedVersionQuery then "1" else "0"}
+      ${lib.optionalString osc52Clipboard "export PI_CLIPBOARD_OSC52=\"\${PI_CLIPBOARD_OSC52:-1}\"\n"}
       ${builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh}
     '';
 in

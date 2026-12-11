@@ -45,6 +45,7 @@ let
     name = "pi";
     package = unstable.pi-coding-agent;
     unwrappedVersionQuery = true;
+    osc52Clipboard = true;
   };
   sandboxedDsh = sandboxedAgent.launcherFor {
     name = "dsh";

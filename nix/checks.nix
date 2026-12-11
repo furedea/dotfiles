@@ -1506,6 +1506,14 @@ in
         && lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${freehandPackage}/bin/freehand"}\n" (
           sandboxedLauncherText "freehand"
         );
+      # srt blocks com.apple.pasteboard.1, so pi cannot copy through pbpaste; write-only OSC 52 is its TUI clipboard
+      # path. Only pi's launcher sets it, and a caller's own value wins over the default the launcher supplies.
+      pi-launcher-copies-by-osc52 =
+        lib.hasInfix "export PI_CLIPBOARD_OSC52=\"\${PI_CLIPBOARD_OSC52:-1}\"\n" (
+          sandboxedLauncherText "pi"
+        )
+        && !(lib.hasInfix "PI_CLIPBOARD_OSC52" (sandboxedLauncherText "dsh"))
+        && !(lib.hasInfix "PI_CLIPBOARD_OSC52" (sandboxedLauncherText "freehand"));
       # Claude's sandbox section is the declaration the sandboxed agents read; an overlay on it would split the two.
       sandbox-declaration-not-overlaid = composedAgentSettings.claude.sandbox == declaredSandbox;
       # The launcher is written against this srt: argument quoting after "--", settings read from /dev/fd/N,
