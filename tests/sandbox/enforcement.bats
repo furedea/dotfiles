@@ -121,11 +121,17 @@ function run_agent_script() {
   [ "$output" = "$(printf '%s\n' 'a b' '$(echo x)' ';' '-c' '--help')" ]
 }
 
-# Runs a shell snippet as the agent on a pseudo-terminal, as in a terminal emulator, from $HOME/work.
-function run_agent_script_on_tty() {
+# Runs a command on a pseudo-terminal, as in a terminal emulator, from $HOME/work. OUTER_TTY names that terminal.
+function run_on_tty() {
   command -v expect >/dev/null || skip "expect is not installed"
   cd "$HOME/work" || return 1
-  run --separate-stderr expect -f "$BATS_TEST_DIRNAME/test-helper/run_on_pty.exp" env \
+  run --separate-stderr expect -f "$BATS_TEST_DIRNAME/test-helper/run_on_pty.exp" \
+    bash -c 'OUTER_TTY="$(tty)" && export OUTER_TTY && exec "$@"' _ "$@"
+}
+
+# Runs a shell snippet as the agent through the launcher, on a pseudo-terminal.
+function run_agent_script_on_tty() {
+  run_on_tty env \
     SANDBOX_AGENT_NAME=pi \
     SANDBOX_AGENT_BIN=/bin/bash \
     SANDBOX_POLICY="$POLICY" \
@@ -143,13 +149,22 @@ function run_agent_script_on_tty() {
   [[ "$output" == *started* && "$output" == *raw-ok* ]]
 }
 
-# The terminal is up (started is printed) and only the raw-mode switch is refused.
-@test "without allowPty the terminal cannot be switched to raw mode" {
-  jq 'del(.allowPty)' "$POLICY" >|"$POLICY.new" && mv "$POLICY.new" "$POLICY"
-
-  run_agent_script_on_tty 'echo started; /bin/stty raw && echo raw-ok'
+# The launcher's /dev/tty is what makes the switch possible: srt alone, with the terminal as the
+# terminal device it was started on, is denied the ioctl. The terminal is up (started is printed).
+@test "the terminal device srt inherits cannot be switched to raw mode" {
+  run_on_tty srt --settings "$POLICY" -- /bin/bash -c 'echo started; /bin/stty raw && echo raw-ok'
 
   echo "$output$stderr"
   [[ "$output" == *started* ]]
   [[ "$output" != *raw-ok* ]]
+}
+
+# Raw mode must not cost the sandbox another terminal: only /dev/tty gets the ioctl, and no /dev/ttys* can be opened.
+# shellcheck disable=SC2016
+@test "the agent cannot open the terminal device it runs on, nor any other" {
+  run_agent_script_on_tty 'echo started; if : <"$OUTER_TTY"; then echo opened; else echo denied; fi'
+
+  echo "$output$stderr"
+  [[ "$output" == *started* && "$output" == *denied* ]]
+  [[ "$output" != *opened* ]]
 }

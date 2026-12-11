@@ -67,10 +67,14 @@ setup() {
   [ "$(settings '.network.allowedDomains | index("api.openai.com") != null')" = true ]
 }
 
-@test "the terminal permission of the policy reaches srt" {
-  run_launcher_in "$WORK"
+# An RPC mode talks to the agent over pipes: nothing there may be replaced by the terminal.
+@test "standard input that is not a terminal reaches the agent unchanged" {
+  printf '#!/usr/bin/env bash\ncat\n' >|"$AGENT_STUB"
 
-  [ "$(settings '.allowPty')" = true ]
+  run_launcher_in "$WORK" <<<"from a pipe"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "from a pipe" ]
 }
 
 @test "outside a repository no Git directory is added" {

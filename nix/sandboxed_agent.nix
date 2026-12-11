@@ -72,9 +72,6 @@ let
       agent = agents.${name};
     in
     {
-      # pi, dsh, and Freehand are TUIs that put the inherited terminal in raw mode. Seatbelt denies the tcsetattr
-      # ioctl on /dev/ttys* unless srt adds its pseudo-terminal rules (macOS only; other platforms ignore it).
-      allowPty = true;
       network = {
         allowedDomains = lib.unique (claudeSandbox.network.allowedDomains ++ modelApiHosts);
         deniedDomains = [ ];

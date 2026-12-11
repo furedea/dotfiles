@@ -6,7 +6,6 @@ export REPO_ROOT
 function write_policy() {
   /bin/cat >|"$1" <<'EOS'
 {
-  "allowPty": true,
   "network": {
     "allowedDomains": ["github.com", "api.openai.com"],
     "deniedDomains": [],
