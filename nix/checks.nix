@@ -274,6 +274,9 @@ let
         "~/.config/gh"
         "~/.config/agent-harness/gh"
       ] filesystem.denyRead;
+      # Not covered by agent-config's token patterns: a hyphenated file such as antigravity-oauth-token.
+      "${name}-sandbox-denies-hyphenated-oauth-token-files" =
+        builtins.elem "**/*oauth-token*" filesystem.denyRead;
       # The Gateway alone holds the write token; agents only connect to its socket, never replace it.
       "${name}-sandbox-keeps-github-gateway-state-private" =
         builtins.elem "~/.local/state/agent-platform/gateway" filesystem.denyRead

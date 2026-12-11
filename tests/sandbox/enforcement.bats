@@ -46,6 +46,21 @@ function run_agent_script() {
   [ "$status" -ne 0 ]
 }
 
+# The pattern the Nix policy adds for tokens that agent-config's own patterns miss, such as antigravity-oauth-token.
+@test "a hyphenated oauth token file cannot be read, wherever it is" {
+  mkdir -p "$HOME/work/nested"
+  printf 'token\n' >|"$HOME/work/nested/antigravity-oauth-token"
+  jq '.filesystem.denyRead += ["**/*oauth-token*"]' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_agent_script "$HOME/work" 'cat nested/antigravity-oauth-token'
+  [ "$status" -ne 0 ]
+
+  printf 'plain\n' >|"$HOME/work/nested/notes.txt"
+  run_agent_script "$HOME/work" 'cat nested/notes.txt'
+  [ "$status" -eq 0 ]
+}
+
 @test "the launch directory is writable and the rest of the home directory is not" {
   run_agent_script "$HOME/work" 'echo ok >|inside.txt && echo no >|"$HOME/outside.txt"'
 

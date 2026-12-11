@@ -14,9 +14,12 @@ let
   # Not in agent-config's denyRead: gh logins, including the token minted for agents.
   # The GitHub Gateway's socket and state need no entry here: agent-config declares them (reachable
   # socket, unreadable state, unwritable state and run directories) for every agent.
+  # Hyphenated token files such as antigravity-oauth-token match none of agent-config's `*_token`, `*.token`, or
+  # `*token*.json`, so they are named here.
   extraDenyRead = [
     "~/.config/gh"
     "~/.config/agent-harness/gh"
+    "**/*oauth-token*"
   ];
 
   # Model APIs the agents call, on top of the hosts Claude's sandbox allows.
