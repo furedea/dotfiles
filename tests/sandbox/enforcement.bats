@@ -174,16 +174,13 @@ function run_agent_script_on_tty() {
   [[ "$output" != *wrote* && "$output" != *ioctl-ok* && "$output" != *read-ok* ]]
 }
 
-# A second terminal of the user, kept open while a spec runs; its device path is in OTHER_TTY.
+# A second terminal of the user, kept open for a minute while a spec runs. Its device path ends up in
+# $BATS_TEST_TMPDIR/other_tty and the process that holds it is recorded for teardown.
 function open_other_terminal() {
   command -v expect >/dev/null || skip "expect is not installed"
-  local -r _file="$BATS_TEST_TMPDIR/other_tty"
-  # OTHER_TERMINAL_PID is read by teardown, so it is deliberately not local.
-  expect -c "spawn -noecho /bin/sh -c {tty >$_file; exec sleep 60}; set timeout 70; expect eof" >/dev/null 2>&1 &
-  OTHER_TERMINAL_PID=$!
-  wait_for_content "$_file"
-  OTHER_TTY="$(cat "$_file")"
-  export OTHER_TTY
+  expect -c "spawn -noecho /bin/sh -c {tty >$BATS_TEST_TMPDIR/other_tty; exec sleep 60}; set timeout 70; expect eof" >/dev/null 2>&1 &
+  printf '%s\n' "$!" >|"$BATS_TEST_TMPDIR/other_terminal_pid"
+  wait_for_content "$BATS_TEST_TMPDIR/other_tty"
 }
 
 # Waits up to ten seconds for the file $1 to hold something.
@@ -194,12 +191,14 @@ function wait_for_content() {
 }
 
 teardown() {
-  [ -z "${OTHER_TERMINAL_PID:-}" ] || kill "$OTHER_TERMINAL_PID" 2>/dev/null || true
+  [ ! -s "$BATS_TEST_TMPDIR/other_terminal_pid" ] || kill "$(cat "$BATS_TEST_TMPDIR/other_terminal_pid")" 2>/dev/null || true
 }
 
 # shellcheck disable=SC2016
 @test "the agent cannot open another terminal of the user, which would let it take that terminal's keystrokes" {
   open_other_terminal
+  export OTHER_TTY
+  OTHER_TTY="$(cat "$BATS_TEST_TMPDIR/other_tty")"
 
   run_agent_script_on_tty 'echo started
     if : <"$OTHER_TTY"; then echo other-opened; else echo other-denied; fi'
