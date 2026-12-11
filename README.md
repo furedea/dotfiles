@@ -211,14 +211,17 @@ Workflows permission for the mint to succeed.
 `harness-doctor` checks that the harness still works on this Mac, where CI cannot look
 ([#580](https://github.com/furedea/dotfiles/issues/580)). It only reports; it never changes the machine.
 
-| Check                  | NG when                                                                                                                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent-harness-verify` | `agent-harness verify` rejects the deployed files against the pinned agent-config source                                                                                      |
-| `macos-bats`           | a `macos`-tagged Bats test in this checkout fails or is skipped, or none runs                                                                                                 |
-| `t3-tools`             | agent-config's `tests/test_t3_tools.py`, from the pinned source, fails or skips against the installed `t3`                                                                    |
-| `spotlight-skips-ghq`  | Spotlight still indexes `~/ghq`: `mdfind -onlyin ~/ghq -count -name .` is not 0, fails, or runs over two minutes (fix: Search Privacy)                                        |
-| `spotlight-skips-go`   | Spotlight still indexes `~/go`: `mdfind -onlyin ~/go -count -name .` is not 0, fails, or runs over two minutes (fix: Search Privacy)                                          |
-| `launchd-jobs`         | `agent-github-token` or `github-gateway-token` has not succeeded within the token's one-hour lifetime, or `github-gateway` or (on the MacBook Pro) `t3-server` is not running |
+| Check                    | NG when                                                                                                                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent-harness-verify`   | `agent-harness verify` rejects the deployed files against the pinned agent-config source                                                                                                             |
+| `macos-bats`             | a `macos`-tagged Bats test in this checkout fails or is skipped, or none runs                                                                                                                        |
+| `t3-tools`               | agent-config's `tests/test_t3_tools.py`, from the pinned source, fails or skips against the installed `t3`                                                                                           |
+| `spotlight-skips-ghq`    | Spotlight still indexes `~/ghq`: `mdfind -onlyin ~/ghq -count -name .` is not 0, fails, or runs over two minutes (fix: Search Privacy)                                                               |
+| `spotlight-skips-go`     | Spotlight still indexes `~/go`: `mdfind -onlyin ~/go -count -name .` is not 0, fails, or runs over two minutes (fix: Search Privacy)                                                                 |
+| `spotlight-skips-pnpm`   | Spotlight still indexes `~/Library/pnpm`: `mdfind -onlyin ~/Library/pnpm -count -name .` is not 0, fails, or runs over two minutes (fix: Search Privacy)                                             |
+| `spotlight-skips-claude` | Spotlight still indexes `~/Library/Application Support/Claude`: `mdfind -onlyin ~/Library/Application Support/Claude -count -name .` is not 0, fails, or runs over two minutes (fix: Search Privacy) |
+| `spotlight-skips-codex`  | Spotlight still indexes `~/Library/Application Support/Codex`: `mdfind -onlyin ~/Library/Application Support/Codex -count -name .` is not 0, fails, or runs over two minutes (fix: Search Privacy)   |
+| `launchd-jobs`           | `agent-github-token` or `github-gateway-token` has not succeeded within the token's one-hour lifetime, or `github-gateway` or (on the MacBook Pro) `t3-server` is not running                        |
 
 The `harness-doctor` launchd agent runs it every Monday at 10:00, or at the next wake when the Mac slept
 through it, and activation starts it through launchd after every switch, so a check never delays or fails a
@@ -451,9 +454,11 @@ After the first switch, configure as needed:
 
 - configure Night Shift, True Tone, display resolution, and Accessibility
     display options in System Settings
-- add `~/ghq` and `~/go` (the Go module cache) to System Settings > Spotlight >
-    Search Privacy; the list is SIP-protected, so Nix cannot write it, and
-    `harness-doctor` reports NG while Spotlight still indexes either folder
+- add `~/ghq`, `~/go` (the Go module cache), `~/Library/pnpm`,
+    `~/Library/Application Support/Claude`, and `~/Library/Application Support/Codex` to
+    System Settings > Spotlight > Search Privacy; the list is SIP-protected, so Nix
+    cannot write it, and `harness-doctor` reports NG while Spotlight still indexes any
+    of those folders
 
 ## Update Dependencies
 

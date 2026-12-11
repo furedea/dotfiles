@@ -53,6 +53,17 @@ $1"
   [[ "$output" == *"no such store"* ]]
 }
 
+@test "a folder path containing spaces is passed to mdfind as one argument" {
+  local _spaced_folder="$BATS_TEST_TMPDIR/Library/Application Support/Claude"
+  stub mdfind "[ \"\$#\" -eq 5 ] && [ \"\$1\" = \"-onlyin\" ] && [ \"\$2\" = \"$_spaced_folder\" ] && [ \"\$3\" = \"-count\" ] && [ \"\$4\" = \"-name\" ] && [ \"\$5\" = \".\" ] || exit 113
+echo 0"
+
+  run "$SCRIPT" "$_spaced_folder" 5
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Spotlight indexes nothing under $_spaced_folder"* ]]
+}
+
 @test "a probe that prints no count fails, since the index state is unknown" {
   stub_mdfind 'true'
 
