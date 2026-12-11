@@ -252,7 +252,12 @@ let
         includes declaredSandbox.filesystem.denyRead filesystem.denyRead;
       "${name}-sandbox-writes-follow-agent-config" =
         includes declaredSandbox.filesystem.allowWrite filesystem.allowWrite
-        && includes declaredSandbox.filesystem.denyWrite filesystem.denyWrite;
+        # Except the state the agent's own hooks write, which "-sandbox-lets-its-hooks-write-their-state" requires open.
+        && includes (lib.subtractLists [
+          "~/.local/state/agent-harness/verification"
+          "~/.local/state/agent-harness/audit"
+          "~/.local/state/agent-harness/test-first"
+        ] declaredSandbox.filesystem.denyWrite) filesystem.denyWrite;
       # Reaching only the Claude hosts and the model APIs: nothing else may enter the list.
       "${name}-sandbox-network-is-claude-hosts-plus-model-apis" =
         lib.sort lib.lessThan network.allowedDomains == lib.sort lib.lessThan (
@@ -288,11 +293,19 @@ let
         "~/**/.git/config"
         "~/**/.git/hooks"
         "~/**/.git/worktrees/*/config.worktree"
-        "~/.local/state/agent-harness/audit"
         "~/.local/state/agent-harness/model-rules"
         "~/.local/state/agent-harness/trusted-owners"
-        "~/.local/state/agent-harness/verification"
       ] filesystem.denyWrite;
+      # The agent's hooks run inside srt, so the state they write must not be denied, or SessionStart cannot
+      # register the session and every tool call fails. Written out here, apart from the module's own list.
+      "${name}-sandbox-lets-its-hooks-write-their-state" =
+        builtins.elem "~/.local/state/agent-harness" filesystem.allowWrite
+        && builtins.all (path: !(builtins.elem path filesystem.denyWrite)) [
+          "~/.local/state/agent-harness"
+          "~/.local/state/agent-harness/verification"
+          "~/.local/state/agent-harness/audit"
+          "~/.local/state/agent-harness/test-first"
+        ];
       # The agent writes its own state, but not what agent-harness deploys into it (its hook manifest and bridge).
       # An agent agent-harness has no provider for (Freehand) gets nothing deployed, so nothing there is managed.
       # The test is whether the provider option exists, not whether it is enabled: once agent-harness can deploy

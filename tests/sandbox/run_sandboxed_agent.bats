@@ -246,7 +246,7 @@ setup() {
 
 @test "a launch directory that is, holds, or lies inside a protected path stops the launch" {
   local _dir
-  for _dir in .ssh .config .config/gh .config/gh/nested .config/git .local/state .local/state/agent-harness/audit Library/LaunchAgents; do
+  for _dir in .ssh .config .config/gh .config/gh/nested .config/git .local/state .local/state/agent-harness/model-rules Library/LaunchAgents; do
     mkdir -p "$HOME/$_dir"
 
     run_launcher_in "$HOME/$_dir"

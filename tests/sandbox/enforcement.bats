@@ -83,6 +83,21 @@ function run_agent_script() {
   [ "$status" -ne 0 ]
 }
 
+# pi runs its hooks inside srt, so SessionStart must be able to register its session where agent-harness keeps it.
+@test "the hooks of the agent can write their state, but not the state the owner's hooks read" {
+  mkdir -p "$HOME/.local/state/agent-harness/verification" "$HOME/.local/state/agent-harness/model-rules"
+  jq '.filesystem.allowWrite += ["~/.local/state/agent-harness"]
+    | .filesystem.denyWrite += ["~/.local/state/agent-harness/model-rules"]' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_agent_script "$HOME/work" 'echo ok >|"$HOME/.local/state/agent-harness/verification/session.json"'
+  [ "$status" -eq 0 ]
+  [ -e "$HOME/.local/state/agent-harness/verification/session.json" ]
+
+  run_agent_script "$HOME/work" 'echo x >|"$HOME/.local/state/agent-harness/model-rules/rule.json"'
+  [ "$status" -ne 0 ]
+}
+
 @test "the agent's state directory is writable except what agent-harness deploys into it" {
   mkdir -p "$HOME/.pi/agent"
   printf '{}\n' >|"$HOME/.pi/agent/hooks.json"

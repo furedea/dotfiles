@@ -19,14 +19,13 @@ readonly CALLER_PATH="$PATH"
 export PATH="$TOOLS_PATH"
 
 # What no launch may drop, whatever the declaration says: agent credentials stay unreadable, and
-# the hook-owned state and the Git hook and config files stay unwritable.
+# the state the owner's hooks read and the Git hook and config files stay unwritable. The state the agent's own
+# hooks write (verification, audit, test-first) is not listed: they run inside this sandbox.
 readonly REQUIRED_DENY_READ='["~/.ssh","~/.config/gh","~/.config/agent-harness/gh"]'
 readonly REQUIRED_DENY_WRITE='[
   "~/.config/agent-harness/gh",
-  "~/.local/state/agent-harness/audit",
   "~/.local/state/agent-harness/model-rules",
   "~/.local/state/agent-harness/trusted-owners",
-  "~/.local/state/agent-harness/verification",
   "~/**/.git/config",
   "~/**/.git/hooks",
   "~/**/.git/worktrees/*/config.worktree"

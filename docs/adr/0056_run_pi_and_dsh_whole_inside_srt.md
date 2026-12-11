@@ -105,6 +105,13 @@ has little internal documentation, so wrapping it whole is the only method used 
 - The launcher execs srt after opening the settings through a descriptor and removing the file, so
     it adds no process between the caller and the agent: signals reach srt directly and nothing is
     left in the temp directory.
+- The agent's own hooks run inside srt, unlike Claude's and Codex's, which run outside their sandbox. agent-config
+    denies those two agents writes to the state its hooks keep (`verification`, `audit`, `test-first` under
+    `~/.local/state/agent-harness`), but a pi session whose `SessionStart` hook cannot write there fails every tool
+    call with "Verification unresolved". The policy of pi, dsh, and Freehand therefore leaves these three paths
+    writable (`hookStatePaths` in `nix/sandboxed_agent.nix`), and the launcher no longer requires their denies.
+    `model-rules` and `trusted-owners`, which the hooks only read, stay denied. Residual risk, accepted by the
+    owner: a sandboxed agent can forge its own verification record and edit its audit log.
 - A host that probes the agent runs `pi --version` from the directory it was started in, and T3 Code's server
     (a launchd agent with the home directory as its working directory) does so to show whether pi is installed, so
     the launch directory check would refuse the probe. The pi launcher therefore opts in

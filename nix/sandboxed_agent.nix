@@ -69,6 +69,18 @@ let
     };
   };
 
+  # What agent-harness's hooks write while they run. Claude and Codex run their hooks outside their sandbox, so
+  # agent-config denies those agents these paths. pi, dsh, and Freehand run the hooks inside srt, with the
+  # agent's own permissions: with these paths denied, SessionStart cannot register the session and every tool
+  # call then fails with "Verification unresolved". They are writable here, which also lets the agent forge a
+  # verification record or edit the audit log (accepted by the owner; the hook-owned model-rules and
+  # trusted-owners, the gh login, the Gateway state, and the Git hooks and config stay denied).
+  hookStatePaths = [
+    "~/.local/state/agent-harness/verification"
+    "~/.local/state/agent-harness/audit"
+    "~/.local/state/agent-harness/test-first"
+  ];
+
   policyFor =
     name:
     let
@@ -84,7 +96,9 @@ let
       filesystem = {
         denyRead = lib.unique (claudeSandbox.filesystem.denyRead ++ extraDenyRead);
         allowWrite = lib.unique (claudeSandbox.filesystem.allowWrite ++ [ agent.stateDir ]);
-        denyWrite = lib.unique (claudeSandbox.filesystem.denyWrite ++ agent.managedPaths);
+        denyWrite = lib.unique (
+          lib.subtractLists hookStatePaths claudeSandbox.filesystem.denyWrite ++ agent.managedPaths
+        );
       };
     };
 
@@ -122,6 +136,7 @@ in
 {
   inherit
     agents
+    hookStatePaths
     launcherFor
     policyFor
     policyFileFor
