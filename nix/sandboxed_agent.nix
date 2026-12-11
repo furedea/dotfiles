@@ -14,9 +14,12 @@ let
   # Not in agent-config's denyRead: gh logins, including the token minted for agents.
   # The GitHub Gateway's socket and state need no entry here: agent-config declares them (reachable
   # socket, unreadable state, unwritable state and run directories) for every agent.
+  # Hyphenated token files such as antigravity-oauth-token match none of agent-config's `*_token`, `*.token`, or
+  # `*token*.json`, so they are named here.
   extraDenyRead = [
     "~/.config/gh"
     "~/.config/agent-harness/gh"
+    "**/*oauth-token*"
   ];
 
   # Model APIs the agents call, on top of the hosts Claude's sandbox allows.
@@ -66,6 +69,18 @@ let
     };
   };
 
+  # What agent-harness's hooks write while they run. Claude and Codex run their hooks outside their sandbox, so
+  # agent-config denies those agents these paths. pi, dsh, and Freehand run the hooks inside srt, with the
+  # agent's own permissions: with these paths denied, SessionStart cannot register the session and every tool
+  # call then fails with "Verification unresolved". They are writable here, which also lets the agent forge a
+  # verification record or edit the audit log (accepted by the owner; the hook-owned model-rules and
+  # trusted-owners, the gh login, the Gateway state, and the Git hooks and config stay denied).
+  hookStatePaths = [
+    "~/.local/state/agent-harness/verification"
+    "~/.local/state/agent-harness/audit"
+    "~/.local/state/agent-harness/test-first"
+  ];
+
   policyFor =
     name:
     let
@@ -81,7 +96,9 @@ let
       filesystem = {
         denyRead = lib.unique (claudeSandbox.filesystem.denyRead ++ extraDenyRead);
         allowWrite = lib.unique (claudeSandbox.filesystem.allowWrite ++ [ agent.stateDir ]);
-        denyWrite = lib.unique (claudeSandbox.filesystem.denyWrite ++ agent.managedPaths);
+        denyWrite = lib.unique (
+          lib.subtractLists hookStatePaths claudeSandbox.filesystem.denyWrite ++ agent.managedPaths
+        );
       };
     };
 
@@ -96,8 +113,15 @@ let
     pkgs.jq
   ];
 
+  # unwrappedVersionQuery lets a lone `--version` run the agent without srt, from any directory. Only pi has been
+  # checked to print its version and exit before it reads a session, extension, or project file (T3 Code probes it
+  # that way from the home directory).
   launcherFor =
-    { name, package }:
+    {
+      name,
+      package,
+      unwrappedVersionQuery ? false,
+    }:
     pkgs.writeShellScriptBin name ''
       export SANDBOX_AGENT_NAME=${name}
       export SANDBOX_AGENT_BIN=${lib.getExe' package name}
@@ -105,12 +129,14 @@ let
       export SANDBOX_SRT_BIN=${lib.getExe srtPackage}
       export SANDBOX_TOOLS_PATH=${lib.makeBinPath tools}
       export SANDBOX_LIBRARY_DIR=${../scripts/sandbox}
+      export SANDBOX_VERSION_QUERY_UNWRAPPED=${if unwrappedVersionQuery then "1" else "0"}
       ${builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh}
     '';
 in
 {
   inherit
     agents
+    hookStatePaths
     launcherFor
     policyFor
     policyFileFor

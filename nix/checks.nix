@@ -252,7 +252,12 @@ let
         includes declaredSandbox.filesystem.denyRead filesystem.denyRead;
       "${name}-sandbox-writes-follow-agent-config" =
         includes declaredSandbox.filesystem.allowWrite filesystem.allowWrite
-        && includes declaredSandbox.filesystem.denyWrite filesystem.denyWrite;
+        # Except the state the agent's own hooks write, which "-sandbox-lets-its-hooks-write-their-state" requires open.
+        && includes (lib.subtractLists [
+          "~/.local/state/agent-harness/verification"
+          "~/.local/state/agent-harness/audit"
+          "~/.local/state/agent-harness/test-first"
+        ] declaredSandbox.filesystem.denyWrite) filesystem.denyWrite;
       # Reaching only the Claude hosts and the model APIs: nothing else may enter the list.
       "${name}-sandbox-network-is-claude-hosts-plus-model-apis" =
         lib.sort lib.lessThan network.allowedDomains == lib.sort lib.lessThan (
@@ -274,6 +279,9 @@ let
         "~/.config/gh"
         "~/.config/agent-harness/gh"
       ] filesystem.denyRead;
+      # Not covered by agent-config's token patterns: a hyphenated file such as antigravity-oauth-token.
+      "${name}-sandbox-denies-hyphenated-oauth-token-files" =
+        builtins.elem "**/*oauth-token*" filesystem.denyRead;
       # The Gateway alone holds the write token; agents only connect to its socket, never replace it.
       "${name}-sandbox-keeps-github-gateway-state-private" =
         builtins.elem "~/.local/state/agent-platform/gateway" filesystem.denyRead
@@ -285,11 +293,19 @@ let
         "~/**/.git/config"
         "~/**/.git/hooks"
         "~/**/.git/worktrees/*/config.worktree"
-        "~/.local/state/agent-harness/audit"
         "~/.local/state/agent-harness/model-rules"
         "~/.local/state/agent-harness/trusted-owners"
-        "~/.local/state/agent-harness/verification"
       ] filesystem.denyWrite;
+      # The agent's hooks run inside srt, so the state they write must not be denied, or SessionStart cannot
+      # register the session and every tool call fails. Written out here, apart from the module's own list.
+      "${name}-sandbox-lets-its-hooks-write-their-state" =
+        builtins.elem "~/.local/state/agent-harness" filesystem.allowWrite
+        && builtins.all (path: !(builtins.elem path filesystem.denyWrite)) [
+          "~/.local/state/agent-harness"
+          "~/.local/state/agent-harness/verification"
+          "~/.local/state/agent-harness/audit"
+          "~/.local/state/agent-harness/test-first"
+        ];
       # The agent writes its own state, but not what agent-harness deploys into it (its hook manifest and bridge).
       # An agent agent-harness has no provider for (Freehand) gets nothing deployed, so nothing there is managed.
       # The test is whether the provider option exists, not whether it is enabled: once agent-harness can deploy
@@ -1757,12 +1773,13 @@ in
           touch "$out"
         '';
 
-    # pi rewrites settings.json itself, so the activation must add the levels and keep what pi or the owner saved.
-    pi-command-code-thinking-levels =
-      pkgs.runCommand "pi-command-code-thinking-levels"
+    # pi rewrites settings.json itself, so the activation must declare the default model and the levels and keep
+    # what pi or the owner saved otherwise.
+    pi-command-code-settings =
+      pkgs.runCommand "pi-command-code-settings"
         {
           nativeBuildInputs = [ pkgs.jq ];
-          activation = mbpHome.home.activation.piCommandCodeThinkingLevels.data;
+          activation = mbpHome.home.activation.piCommandCodeSettings.data;
         }
         ''
           set -euo pipefail
@@ -1775,14 +1792,21 @@ in
           settings="$PWD/home/.pi/agent/settings.json"
           levels() { jq -c '.modelThinkingLevels' "$settings"; }
 
-          # A first run creates the file with both levels.
+          # A first run creates the file with the default model, which T3 Code shows as "Pi default", and both levels.
           activate
+          jq -e '.defaultProvider == "command-code"
+            and .defaultModel == "meta/muse-ember-1.1:free"
+            and .defaultThinkingLevel == "max"' "$settings" >/dev/null
           [ "$(levels)" = '{"command-code/deepseek/deepseek-v4.1-flash":"high","command-code/meta/muse-ember-1.1:free":"max"}' ]
 
-          # Other keys survive, a level pi saved wins, and a repeat run changes nothing.
-          printf '{"defaultModel":"x","modelThinkingLevels":{"command-code/meta/muse-ember-1.1:free":"high","other/m":"low"}}' >"$settings"
+          # Other keys survive, a level pi saved wins, the declared default replaces the previous one, and a repeat
+          # run changes nothing.
+          printf '{"defaultProvider":"openai-codex","defaultModel":"gpt-5.6-luna","theme":"dark","modelThinkingLevels":{"command-code/meta/muse-ember-1.1:free":"high","other/m":"low"}}' >"$settings"
           activate
-          jq -e '.defaultModel == "x"
+          jq -e '.defaultProvider == "command-code"
+            and .defaultModel == "meta/muse-ember-1.1:free"
+            and .defaultThinkingLevel == "max"
+            and .theme == "dark"
             and .modelThinkingLevels["command-code/meta/muse-ember-1.1:free"] == "high"
             and .modelThinkingLevels["command-code/deepseek/deepseek-v4.1-flash"] == "high"
             and .modelThinkingLevels["other/m"] == "low"' "$settings" >/dev/null

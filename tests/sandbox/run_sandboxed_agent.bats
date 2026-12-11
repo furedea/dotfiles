@@ -67,6 +67,13 @@ setup() {
   [ "$(settings '.network.allowedDomains | index("api.openai.com") != null')" = true ]
 }
 
+@test "every terminal device but the controlling one is read-denied, whatever the policy says" {
+  run_launcher_in "$WORK"
+
+  [ "$(settings '.filesystem.denyRead | index("/dev/ttys*") != null')" = true ]
+  [ "$(settings '.filesystem.denyRead | index("/dev/tty") == null')" = true ]
+}
+
 # An RPC mode talks to the agent over pipes: nothing there may be replaced by the terminal.
 @test "standard input that is not a terminal reaches the agent unchanged" {
   printf '#!/usr/bin/env bash\ncat\n' >|"$AGENT_STUB"
@@ -197,9 +204,49 @@ setup() {
   assert_not_started
 }
 
+# T3 Code probes pi with "--version" from the home directory its server was started in.
+# The stub expands its variables when it runs, not here.
+# shellcheck disable=SC2016
+@test "a version query runs the agent as it is, from any directory, without srt" {
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" "$PATH"\nexit 3\n' >|"$AGENT_STUB"
+
+  SANDBOX_VERSION_QUERY_UNWRAPPED=1 run_launcher_in "$HOME" --version
+
+  [ "$status" -eq 3 ]
+  [ "$output" = "$(printf '%s\n' --version "$CALLER_PATH")" ]
+  [ ! -e "$FAKE_LOG_DIR/settings.json" ]
+}
+
+@test "a launcher that has not opted in refuses a version query from the home directory like any other" {
+  run_launcher_in "$HOME" --version
+  assert_not_started
+
+  SANDBOX_VERSION_QUERY_UNWRAPPED=0 run_launcher_in "$HOME" --version
+  assert_not_started
+}
+
+@test "only the lone argument --version skips the launch checks" {
+  local _args
+  for _args in "--version --help" "--help" "-v" "--version=1" ""; do
+    # The word splitting builds the argument list.
+    # shellcheck disable=SC2086
+    SANDBOX_VERSION_QUERY_UNWRAPPED=1 run_launcher_in "$HOME" $_args
+    assert_not_started
+  done
+}
+
+@test "a version query of a missing agent stops with a message" {
+  rm "$AGENT_STUB"
+
+  SANDBOX_VERSION_QUERY_UNWRAPPED=1 run_launcher_in "$HOME" --version
+
+  [ "$status" -ne 0 ]
+  [[ "$stderr" == *"the agent is not executable"* ]]
+}
+
 @test "a launch directory that is, holds, or lies inside a protected path stops the launch" {
   local _dir
-  for _dir in .ssh .config .config/gh .config/gh/nested .config/git .local/state .local/state/agent-harness/audit Library/LaunchAgents; do
+  for _dir in .ssh .config .config/gh .config/gh/nested .config/git .local/state .local/state/agent-harness/model-rules Library/LaunchAgents; do
     mkdir -p "$HOME/$_dir"
 
     run_launcher_in "$HOME/$_dir"

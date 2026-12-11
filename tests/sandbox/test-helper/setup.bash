@@ -16,10 +16,8 @@ function write_policy() {
     "allowWrite": ["~/.cache/nix", "~/.pi"],
     "denyWrite": [
       "~/.config/agent-harness/gh",
-      "~/.local/state/agent-harness/audit",
       "~/.local/state/agent-harness/model-rules",
       "~/.local/state/agent-harness/trusted-owners",
-      "~/.local/state/agent-harness/verification",
       "~/**/.git/config",
       "~/**/.git/hooks",
       "~/**/.git/worktrees/*/config.worktree",

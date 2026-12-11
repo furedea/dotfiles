@@ -105,17 +105,40 @@ has little internal documentation, so wrapping it whole is the only method used 
 - The launcher execs srt after opening the settings through a descriptor and removing the file, so
     it adds no process between the caller and the agent: signals reach srt directly and nothing is
     left in the temp directory.
+- The agent's own hooks run inside srt, unlike Claude's and Codex's, which run outside their sandbox. agent-config
+    denies those two agents writes to the state its hooks keep (`verification`, `audit`, `test-first` under
+    `~/.local/state/agent-harness`), but a pi session whose `SessionStart` hook cannot write there fails every tool
+    call with "Verification unresolved". The policy of pi, dsh, and Freehand therefore leaves these three paths
+    writable (`hookStatePaths` in `nix/sandboxed_agent.nix`), and the launcher no longer requires their denies.
+    `model-rules` and `trusted-owners`, which the hooks only read, stay denied. Residual risk, accepted by the
+    owner: a sandboxed agent can forge its own verification record and edit its audit log.
+- A host that probes the agent runs `pi --version` from the directory it was started in, and T3 Code's server
+    (a launchd agent with the home directory as its working directory) does so to show whether pi is installed, so
+    the launch directory check would refuse the probe. The pi launcher therefore opts in
+    (`unwrappedVersionQuery` in `nix/sandboxed_agent.nix`) to running the agent without srt when its only argument
+    is exactly `--version`: pi prints its version and exits before it reads a session, an extension, or a project
+    file. dsh and Freehand do not opt in, because only pi's `--version` has been checked. Every other argument list, `--help` included, takes the full path and keeps the
+    refusal of the home directory. T3 Code's other pi launches use a directory of their own: the status
+    discovery runs in `pi-status-probe` under its cache directory, and text generation and sessions in the
+    project's directory (T3 Code 0.1.15, `packages/provider-pi`). A session that T3 Code starts with no project
+    directory would fall back to the home directory and be refused, as intended.
 - pi, dsh, and Freehand are TUIs that put the terminal they inherit in raw mode (`tcsetattr`), which Seatbelt
     denies on the `/dev/ttysNNN` the caller's terminal is named by (`setRawMode EPERM`). srt's `allowPty` would
     allow it, but it opens read, write, and `ioctl` on every `/dev/ttys*`, and the terminals of the same user
     are owner-writable: the agent could open another terminal and feed it keystrokes (`TIOCSTI`), which an
     unsandboxed shell would run. The policy therefore does not set it (`nix/checks.nix` requires that). srt's
     profile already allows `ioctl` on `/dev/tty`, which names only the controlling terminal of the process, so
-    the launcher hands over a terminal on stdin or stdout as `/dev/tty` and leaves any other stdio (an RPC
-    mode's pipes) and stderr as they are. No `/dev/ttys*` can be written to or given an `ioctl` (`tests/sandbox/enforcement.bats` checks this); reads stay open, as srt leaves them everywhere. Residual risk: the agent holds
-    the ioctl on its own controlling terminal, so it can still inject input there, which the shell that
-    started it reads after the agent exits. That is what srt allows every command it runs, and it is the
-    least a TUI needs.
+    the launcher hands over a terminal on stdin, stdout, or stderr as `/dev/tty` and leaves any other stdio (an RPC
+    mode's pipes) as it is. srt reads every path by default, so the launcher also adds `/dev/ttys*` to the read
+    denies of the composed policy: the agent can neither open another terminal of the user to take its keystrokes
+    nor name its own by path, and a terminal on stderr is handed over too because the ioctl that reads the terminal
+    size is denied on its device path. No `/dev/ttys*` can be read, written to, or given an `ioctl`
+    (`tests/sandbox/enforcement.bats` checks this). Residual risk: the agent holds the ioctl on its own
+    controlling terminal, so it can still inject input there (`TIOCSTI`), which the shell that started it reads
+    after the agent exits. That is what srt allows every command it runs, and it is the least a TUI needs. Running
+    srt under a throwaway pseudo-terminal allocated outside the sandbox would close it, but macOS `script(1)`
+    cannot do that: it imports no `signal`, `sigaction`, or `kill`, so a resize (`SIGWINCH`) never reaches the
+    inner terminal and signals are not forwarded. A broker that forwards both is a separate change.
 - Model credentials such as `~/.pi/agent/auth.json` and `~/.freehand/auth.json` stay readable: the agent itself reads them.
 
 ### Consequences

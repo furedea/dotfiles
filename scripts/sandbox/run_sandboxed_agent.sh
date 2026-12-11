@@ -11,24 +11,28 @@ readonly AGENT_NAME="${SANDBOX_AGENT_NAME:?SANDBOX_AGENT_NAME is required}"
 readonly AGENT_BIN="${SANDBOX_AGENT_BIN:?SANDBOX_AGENT_BIN is required}"
 readonly POLICY="${SANDBOX_POLICY:?SANDBOX_POLICY is required}"
 readonly SRT_BIN="${SANDBOX_SRT_BIN:?SANDBOX_SRT_BIN is required}"
+# Set to 1 only for an agent whose "--version" is known to exit before it reads anything (see is_version_query).
+readonly VERSION_QUERY_UNWRAPPED="${SANDBOX_VERSION_QUERY_UNWRAPPED:-0}"
 readonly TOOLS_PATH="${SANDBOX_TOOLS_PATH:?SANDBOX_TOOLS_PATH is required}"
 # The agent inherits the caller's PATH; only the steps before srt starts use TOOLS_PATH.
 readonly CALLER_PATH="$PATH"
 export PATH="$TOOLS_PATH"
 
 # What no launch may drop, whatever the declaration says: agent credentials stay unreadable, and
-# the hook-owned state and the Git hook and config files stay unwritable.
+# the state the owner's hooks read and the Git hook and config files stay unwritable. The state the agent's own
+# hooks write (verification, audit, test-first) is not listed: they run inside this sandbox.
 readonly REQUIRED_DENY_READ='["~/.ssh","~/.config/gh","~/.config/agent-harness/gh"]'
 readonly REQUIRED_DENY_WRITE='[
   "~/.config/agent-harness/gh",
-  "~/.local/state/agent-harness/audit",
   "~/.local/state/agent-harness/model-rules",
   "~/.local/state/agent-harness/trusted-owners",
-  "~/.local/state/agent-harness/verification",
   "~/**/.git/config",
   "~/**/.git/hooks",
   "~/**/.git/worktrees/*/config.worktree"
 ]'
+# srt reads every terminal device by default, so the agent could take the keystrokes meant for another terminal
+# of the user. Only /dev/tty, the controlling terminal handed over below, stays usable.
+readonly DENY_READ_OTHER_TERMINALS='["/dev/ttys*"]'
 # Directories no agent may be launched from, besides every path in the two lists above.
 readonly PROTECTED_LAUNCH_DIRS='["~/.config/git","~/Library/LaunchAgents"]'
 
@@ -109,8 +113,10 @@ function git_common_dir() {
 # The policy with the launch directory $1 and the Git directory $2 (or empty) as write roots, and the
 # JSON array $3 of exact paths added to the write denies.
 function compose_settings() {
-  jq --arg launch_dir "$1" --arg git_dir "$2" --argjson exact_denies "$3" '
+  jq --arg launch_dir "$1" --arg git_dir "$2" --argjson exact_denies "$3" \
+    --argjson other_terminals "$DENY_READ_OTHER_TERMINALS" '
     .filesystem.allowWrite += [$launch_dir]
+    | .filesystem.denyRead += $other_terminals
     # Repositories below the launch directory, wherever it is: srt adds only the hooks and config of
     # a .git it finds there, not those of submodules and worktrees.
     | .filesystem.denyWrite += [
@@ -231,6 +237,7 @@ function use_controlling_terminal() {
   { : </dev/tty; } 2>/dev/null || return 0
   [[ ! -t 0 ]] || exec 0</dev/tty
   [[ ! -t 1 ]] || exec 1>/dev/tty
+  [[ ! -t 2 ]] || exec 2>/dev/tty
 }
 
 # Replaces the launcher with srt, which reads the settings file $1 through a descriptor opened before
@@ -247,7 +254,22 @@ function exec_srt() {
   PATH="$CALLER_PATH" exec "$SRT_BIN" --settings "/dev/fd/$_settings_fd" -- "$AGENT_BIN" "$@"
 }
 
+# A host such as T3 Code probes the agent with exactly "--version" from the directory it was started in, which may be
+# the home directory, and the launch checks below refuse that directory. The agent prints its version and exits
+# before it reads a session, an extension, or a project file, and no other argument takes this path, so it runs
+# as it is, without srt, from wherever it was asked. Only an agent whose launcher opts in gets this: that behaviour
+# is checked for each agent separately.
+function is_version_query() {
+  [[ "$VERSION_QUERY_UNWRAPPED" == 1 ]] && (($# == 1)) && [[ "$1" == --version ]]
+}
+
+function exec_version_query() {
+  require_executable "the agent" "$AGENT_BIN"
+  PATH="$CALLER_PATH" exec "$AGENT_BIN" --version
+}
+
 function main() {
+  ! is_version_query "$@" || exec_version_query
   # srt marks the processes it runs. A second srt cannot be applied inside one on macOS, and running the
   # agent without it would depend on the outer policy, so say so instead of failing inside srt.
   [[ "${SANDBOX_RUNTIME:-}" != 1 ]] || fail "already inside an srt sandbox; start $AGENT_NAME from outside it"

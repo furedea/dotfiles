@@ -44,6 +44,7 @@ let
   sandboxedPi = sandboxedAgent.launcherFor {
     name = "pi";
     package = unstable.pi-coding-agent;
+    unwrappedVersionQuery = true;
   };
   sandboxedDsh = sandboxedAgent.launcherFor {
     name = "dsh";
@@ -1058,10 +1059,10 @@ in
       run /bin/launchctl kickstart "gui/$(id -u)/${config.launchd.agents.harness-doctor.config.Label}" \
         || echo "harness-doctor: could not start the run after this switch" >&2
     '';
-    # pi owns ~/.pi/agent/settings.json, so merge the thinking levels in instead of linking the file.
-    piCommandCodeThinkingLevels = lib.hm.dag.entryAfter [
+    # pi owns ~/.pi/agent/settings.json, so merge the default model and thinking levels in instead of linking the file.
+    piCommandCodeSettings = lib.hm.dag.entryAfter [
       "linkGeneration"
-    ] piCommandCode.mergeThinkingLevels;
+    ] piCommandCode.mergeSettings;
     zshCache = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
       "${pkgs.zsh}/bin/zsh" -f \
         "${zshCacheBuilder}" \

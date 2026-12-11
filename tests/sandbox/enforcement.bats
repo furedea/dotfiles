@@ -46,6 +46,21 @@ function run_agent_script() {
   [ "$status" -ne 0 ]
 }
 
+# The pattern the Nix policy adds for tokens that agent-config's own patterns miss, such as antigravity-oauth-token.
+@test "a hyphenated oauth token file cannot be read, wherever it is" {
+  mkdir -p "$HOME/work/nested"
+  printf 'token\n' >|"$HOME/work/nested/antigravity-oauth-token"
+  jq '.filesystem.denyRead += ["**/*oauth-token*"]' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_agent_script "$HOME/work" 'cat nested/antigravity-oauth-token'
+  [ "$status" -ne 0 ]
+
+  printf 'plain\n' >|"$HOME/work/nested/notes.txt"
+  run_agent_script "$HOME/work" 'cat nested/notes.txt'
+  [ "$status" -eq 0 ]
+}
+
 @test "the launch directory is writable and the rest of the home directory is not" {
   run_agent_script "$HOME/work" 'echo ok >|inside.txt && echo no >|"$HOME/outside.txt"'
 
@@ -65,6 +80,21 @@ function run_agent_script() {
   run_agent_script "$_linked" 'echo x >|"'"$_primary"'/.git/hooks/pre-commit"'
   [ "$status" -ne 0 ]
   run_agent_script "$_linked" 'echo x >>"'"$_primary"'/.git/config"'
+  [ "$status" -ne 0 ]
+}
+
+# pi runs its hooks inside srt, so SessionStart must be able to register its session where agent-harness keeps it.
+@test "the hooks of the agent can write their state, but not the state the owner's hooks read" {
+  mkdir -p "$HOME/.local/state/agent-harness/verification" "$HOME/.local/state/agent-harness/model-rules"
+  jq '.filesystem.allowWrite += ["~/.local/state/agent-harness"]
+    | .filesystem.denyWrite += ["~/.local/state/agent-harness/model-rules"]' "$POLICY" >|"$POLICY.new"
+  mv "$POLICY.new" "$POLICY"
+
+  run_agent_script "$HOME/work" 'echo ok >|"$HOME/.local/state/agent-harness/verification/session.json"'
+  [ "$status" -eq 0 ]
+  [ -e "$HOME/.local/state/agent-harness/verification/session.json" ]
+
+  run_agent_script "$HOME/work" 'echo x >|"$HOME/.local/state/agent-harness/model-rules/rule.json"'
   [ "$status" -ne 0 ]
 }
 
@@ -159,15 +189,61 @@ function run_agent_script_on_tty() {
   [[ "$output" != *raw-ok* ]]
 }
 
-# Raw mode must not cost the sandbox another terminal. srt leaves reads open, so the terminal device can be opened for
-# reading as before; what must stay denied is writing to it and any ioctl on it (TIOCSTI feeds a shell keystrokes).
+# Raw mode must not cost the sandbox another terminal. The terminal device is denied reads (srt allows them by default,
+# so another terminal's keystrokes could be taken), writes, and any ioctl, the agent's own terminal named by its path
+# included: the agent reaches it only as /dev/tty.
 # shellcheck disable=SC2016
-@test "the agent can neither write to nor issue ioctls on a terminal device, its own named by path included" {
+@test "the agent can neither read, write to, nor issue ioctls on a terminal device, its own named by path included" {
   run_agent_script_on_tty 'echo started
+    if : <"$OUTER_TTY"; then echo read-ok; else echo read-denied; fi
     if : >>"$OUTER_TTY"; then echo wrote; else echo write-denied; fi
     if /bin/stty raw <"$OUTER_TTY"; then echo ioctl-ok; else echo ioctl-denied; fi'
 
   echo "$output$stderr"
-  [[ "$output" == *started* && "$output" == *write-denied* && "$output" == *ioctl-denied* ]]
-  [[ "$output" != *wrote* && "$output" != *ioctl-ok* ]]
+  [[ "$output" == *started* && "$output" == *read-denied* && "$output" == *write-denied* && "$output" == *ioctl-denied* ]]
+  [[ "$output" != *wrote* && "$output" != *ioctl-ok* && "$output" != *read-ok* ]]
+}
+
+# A second terminal of the user, kept open for a minute while a spec runs. Its device path ends up in
+# $BATS_TEST_TMPDIR/other_tty and the process that holds it is recorded for teardown.
+function open_other_terminal() {
+  command -v expect >/dev/null || skip "expect is not installed"
+  expect -c "spawn -noecho /bin/sh -c {tty >$BATS_TEST_TMPDIR/other_tty; exec sleep 60}; set timeout 70; expect eof" >/dev/null 2>&1 &
+  printf '%s\n' "$!" >|"$BATS_TEST_TMPDIR/other_terminal_pid"
+  wait_for_content "$BATS_TEST_TMPDIR/other_tty"
+}
+
+# Waits up to ten seconds for the file $1 to hold something.
+function wait_for_content() {
+  local _tries=0
+  until [ -s "$1" ] || ((++_tries > 100)); do sleep 0.1; done
+  [ -s "$1" ]
+}
+
+teardown() {
+  [ ! -s "$BATS_TEST_TMPDIR/other_terminal_pid" ] || kill "$(cat "$BATS_TEST_TMPDIR/other_terminal_pid")" 2>/dev/null || true
+}
+
+# shellcheck disable=SC2016
+@test "the agent cannot open another terminal of the user, which would let it take that terminal's keystrokes" {
+  open_other_terminal
+  local _other_tty
+  _other_tty="$(cat "$BATS_TEST_TMPDIR/other_tty")"
+  local -rx OTHER_TTY="$_other_tty"
+
+  run_agent_script_on_tty 'echo started
+    if : <"$OTHER_TTY"; then echo other-opened; else echo other-denied; fi'
+
+  echo "$output$stderr"
+  [[ "$output" == *started* && "$output" == *other-denied* ]]
+  [[ "$output" != *other-opened* ]]
+}
+
+# The terminal size is an ioctl, and the device path of stderr is denied it, so stderr is handed over as /dev/tty too.
+# shellcheck disable=SC2016
+@test "the agent can read the terminal size through its standard error" {
+  run_agent_script_on_tty 'echo started; /bin/stty size <&2 >/dev/null && echo size-ok'
+
+  echo "$output$stderr"
+  [[ "$output" == *started* && "$output" == *size-ok* ]]
 }
