@@ -1757,12 +1757,13 @@ in
           touch "$out"
         '';
 
-    # pi rewrites settings.json itself, so the activation must add the levels and keep what pi or the owner saved.
-    pi-command-code-thinking-levels =
-      pkgs.runCommand "pi-command-code-thinking-levels"
+    # pi rewrites settings.json itself, so the activation must declare the default model and the levels and keep
+    # what pi or the owner saved otherwise.
+    pi-command-code-settings =
+      pkgs.runCommand "pi-command-code-settings"
         {
           nativeBuildInputs = [ pkgs.jq ];
-          activation = mbpHome.home.activation.piCommandCodeThinkingLevels.data;
+          activation = mbpHome.home.activation.piCommandCodeSettings.data;
         }
         ''
           set -euo pipefail
@@ -1775,14 +1776,21 @@ in
           settings="$PWD/home/.pi/agent/settings.json"
           levels() { jq -c '.modelThinkingLevels' "$settings"; }
 
-          # A first run creates the file with both levels.
+          # A first run creates the file with the default model, which T3 Code shows as "Pi default", and both levels.
           activate
+          jq -e '.defaultProvider == "command-code"
+            and .defaultModel == "meta/muse-ember-1.1:free"
+            and .defaultThinkingLevel == "max"' "$settings" >/dev/null
           [ "$(levels)" = '{"command-code/deepseek/deepseek-v4.1-flash":"high","command-code/meta/muse-ember-1.1:free":"max"}' ]
 
-          # Other keys survive, a level pi saved wins, and a repeat run changes nothing.
-          printf '{"defaultModel":"x","modelThinkingLevels":{"command-code/meta/muse-ember-1.1:free":"high","other/m":"low"}}' >"$settings"
+          # Other keys survive, a level pi saved wins, the declared default replaces the previous one, and a repeat
+          # run changes nothing.
+          printf '{"defaultProvider":"openai-codex","defaultModel":"gpt-5.6-luna","theme":"dark","modelThinkingLevels":{"command-code/meta/muse-ember-1.1:free":"high","other/m":"low"}}' >"$settings"
           activate
-          jq -e '.defaultModel == "x"
+          jq -e '.defaultProvider == "command-code"
+            and .defaultModel == "meta/muse-ember-1.1:free"
+            and .defaultThinkingLevel == "max"
+            and .theme == "dark"
             and .modelThinkingLevels["command-code/meta/muse-ember-1.1:free"] == "high"
             and .modelThinkingLevels["command-code/deepseek/deepseek-v4.1-flash"] == "high"
             and .modelThinkingLevels["other/m"] == "low"' "$settings" >/dev/null

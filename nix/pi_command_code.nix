@@ -32,6 +32,7 @@ let
   });
 
   # Both are keyed by the id the endpoint reports, which pi uses unchanged as the model id.
+  # The free id ends after 2026-12-15; from then on museEmber must be "meta/muse-ember-1.1".
   museEmber = "meta/muse-ember-1.1:free";
   deepseekFlash = "deepseek/deepseek-v4.1-flash";
 
@@ -54,21 +55,30 @@ let
     "${providerId}/${deepseekFlash}" = "high";
   };
 
+  # T3 Code's pi provider offers only "Pi default", so pi's own default is the model the owner works with.
+  defaultModelSettings = {
+    defaultProvider = providerId;
+    defaultModel = museEmber;
+    defaultThinkingLevel = "max";
+  };
+
   # settings.json is mutable: pi rewrites it for the default model and every level the owner saves, so Home
-  # Manager must not own it. Merge the levels in, keeping any value that is already there.
-  mergeThinkingLevels = ''
+  # Manager must not own it. Merge into it instead: the levels keep any value that is already there, while the
+  # default model is declared here, so a model picked inside pi lasts until the next switch.
+  mergeSettings = ''
     settings="$HOME/.pi/agent/settings.json"
     if [ -L "$settings" ]; then
-      echo "pi: $settings is a symlink; not adding the Command Code thinking levels" >&2
+      echo "pi: $settings is a symlink; not applying the Command Code settings" >&2
     else
       mkdir -p "$(dirname "$settings")"
       [ -f "$settings" ] || echo '{}' >"$settings"
       merged="$(mktemp "$settings.XXXXXX")"
       if ${lib.getExe pkgs.jq} --argjson levels ${lib.escapeShellArg (builtins.toJSON thinkingLevels)} \
-        '.modelThinkingLevels = ($levels + (.modelThinkingLevels // {}))' "$settings" >"$merged"; then
+        --argjson defaults ${lib.escapeShellArg (builtins.toJSON defaultModelSettings)} \
+        '. + $defaults | .modelThinkingLevels = ($levels + (.modelThinkingLevels // {}))' "$settings" >"$merged"; then
         ${lib.getExe' pkgs.diffutils "cmp"} -s "$settings" "$merged" || mv "$merged" "$settings"
       else
-        echo "pi: could not read $settings; not adding the Command Code thinking levels" >&2
+        echo "pi: could not read $settings; not applying the Command Code settings" >&2
       fi
       rm -f "$merged"
     fi
@@ -79,6 +89,7 @@ in
     extension
     modelsJson
     thinkingLevels
-    mergeThinkingLevels
+    defaultModelSettings
+    mergeSettings
     ;
 }
