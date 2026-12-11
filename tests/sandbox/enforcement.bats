@@ -212,8 +212,9 @@ teardown() {
 # shellcheck disable=SC2016
 @test "the agent cannot open another terminal of the user, which would let it take that terminal's keystrokes" {
   open_other_terminal
-  export OTHER_TTY
-  OTHER_TTY="$(cat "$BATS_TEST_TMPDIR/other_tty")"
+  local _other_tty
+  _other_tty="$(cat "$BATS_TEST_TMPDIR/other_tty")"
+  local -rx OTHER_TTY="$_other_tty"
 
   run_agent_script_on_tty 'echo started
     if : <"$OTHER_TTY"; then echo other-opened; else echo other-denied; fi'
