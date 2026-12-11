@@ -112,7 +112,7 @@ has little internal documentation, so wrapping it whole is the only method used 
     unsandboxed shell would run. The policy therefore does not set it (`nix/checks.nix` requires that). srt's
     profile already allows `ioctl` on `/dev/tty`, which names only the controlling terminal of the process, so
     the launcher hands over a terminal on stdin or stdout as `/dev/tty` and leaves any other stdio (an RPC
-    mode's pipes) and stderr as they are. No `/dev/ttys*` can be written to or given an `ioctl` (`nix/checks.nix` and `tests/sandbox/enforcement.bats` check this); reads stay open, as srt leaves them everywhere. Residual risk: the agent holds
+    mode's pipes) and stderr as they are. No `/dev/ttys*` can be written to or given an `ioctl` (`tests/sandbox/enforcement.bats` checks this); reads stay open, as srt leaves them everywhere. Residual risk: the agent holds
     the ioctl on its own controlling terminal, so it can still inject input there, which the shell that
     started it reads after the agent exits. That is what srt allows every command it runs, and it is the
     least a TUI needs.
