@@ -77,7 +77,7 @@ LUA
   [ "$status" -eq 0 ]
 }
 
-@test "LspAttach maps gd and gr to the native LSP functions" {
+@test "LspAttach maps gd to definition and gr to Telescope references" {
   local repo_root
   repo_root="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   run env DOTFILES_ROOT="$repo_root" nvim --headless -u NONE -i NONE -l /dev/stdin <<'LUA'
@@ -89,7 +89,7 @@ vim.api.nvim_exec_autocmds("LspAttach", { buffer = buf, data = { client_id = 1 }
 local gd = vim.fn.maparg("gd", "n", false, true)
 assert(gd.callback == vim.lsp.buf.definition, "gd must jump to the definition")
 local gr = vim.fn.maparg("gr", "n", false, true)
-assert(gr.callback == vim.lsp.buf.references, "gr must list references")
+assert(gr.rhs == "<cmd>Telescope lsp_references<cr>", "gr must open Telescope LSP references")
 LUA
 
   [ "$status" -eq 0 ]

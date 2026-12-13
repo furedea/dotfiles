@@ -128,7 +128,7 @@ return {
           vim.keymap.set(
             "n",
             "gr",
-            vim.lsp.buf.references,
+            "<cmd>Telescope lsp_references<cr>",
             vim.tbl_extend("force", opts, { desc = "Find references" })
           )
           vim.keymap.set(
