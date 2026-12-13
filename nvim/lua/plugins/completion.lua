@@ -4,7 +4,6 @@ return {
     "saghen/blink.cmp",
     event = { "InsertEnter", "CmdlineEnter" },
     version = "1.*",
-    dependencies = { "L3MON4D3/LuaSnip" },
     -- Build the fuzzy matcher from the locked checkout instead of downloading a prebuilt binary.
     build = "cargo build --release",
     opts = {
@@ -20,7 +19,7 @@ return {
         ["<C-f>"] = { "scroll_documentation_down", "fallback" },
       },
       completion = { list = { selection = { preselect = false, auto_insert = false } } },
-      snippets = { preset = "luasnip" },
+      snippets = { preset = "default" },
       sources = {
         default = { "lsp", "path", "snippets", "buffer" },
       },
@@ -28,13 +27,5 @@ return {
         nerd_font_variant = "mono",
       },
     },
-  },
-
-  -- Snippet engine
-  {
-    "L3MON4D3/LuaSnip",
-    version = "2.*",
-    build = "make install_jsregexp",
-    opts = {},
   },
 }

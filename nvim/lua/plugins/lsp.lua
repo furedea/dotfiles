@@ -121,6 +121,18 @@ return {
           vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
           vim.keymap.set(
             "n",
+            "gd",
+            vim.lsp.buf.definition,
+            vim.tbl_extend("force", opts, { desc = "Go to definition" })
+          )
+          vim.keymap.set(
+            "n",
+            "gr",
+            "<cmd>Telescope lsp_references<cr>",
+            vim.tbl_extend("force", opts, { desc = "Find references" })
+          )
+          vim.keymap.set(
+            "n",
             "<leader>rn",
             ":IncRename ",
             vim.tbl_extend("force", opts, { desc = "Incremental rename" })
@@ -129,27 +141,6 @@ return {
         end,
       })
     end,
-  },
-
-  -- Peek references without page jump
-  {
-    "nvimdev/lspsaga.nvim",
-    event = "LspAttach",
-    dependencies = {
-      "nvim-treesitter/nvim-treesitter",
-      "nvim-tree/nvim-web-devicons",
-    },
-    opts = {
-      finder = {
-        keys = {
-          toggle_or_open = "<CR>",
-        },
-      },
-    },
-    keys = {
-      { "gd", "<cmd>Lspsaga peek_definition<cr>", desc = "Peek definition" },
-      { "gr", "<cmd>Lspsaga finder<cr>", desc = "Find references" },
-    },
   },
 
   -- LSP error display

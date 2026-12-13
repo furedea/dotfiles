@@ -7,32 +7,6 @@ return {
     opts = {},
   },
 
-  -- Comment translation
-  {
-    "noir4y/comment-translate.nvim",
-    dependencies = { "nvim-lua/plenary.nvim" },
-    event = { "BufReadPost", "BufNewFile" },
-    opts = {
-      target_language = "ja",
-      translate_service = "google",
-      hover = { enabled = true, delay = 500, auto = false },
-      targets = { comment = true, string = false },
-      keymaps = {
-        hover = false,
-        hover_manual = "<leader>cc",
-        replace = false,
-        toggle = false,
-      },
-    },
-  },
-
-  -- Session persistence
-  {
-    "folke/persistence.nvim",
-    event = "BufReadPre",
-    opts = {},
-  },
-
   -- Test runner
   {
     "nvim-neotest/neotest",
@@ -89,14 +63,12 @@ return {
     event = "VeryLazy",
     opts = {
       spec = {
-        { "<leader>b", group = "Buffer" },
         { "<leader>f", group = "Find" },
         { "<leader>h", group = "Git Hunk" },
         { "<leader>x", group = "Trouble" },
         { "<leader>d", group = "Diff" },
         { "<leader>t", group = "Test" },
         { "<leader>c", group = "Code" },
-        { "<leader>cc", desc = "Translate comment under cursor" },
       },
     },
   },

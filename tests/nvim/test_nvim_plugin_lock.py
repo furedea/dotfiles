@@ -24,6 +24,33 @@ def test_plugin_lock_is_not_ignored_by_git() -> None:
     assert result.returncode == 1, result.stdout + result.stderr
 
 
+def test_pruned_plugins_are_absent_from_the_lock_file() -> None:
+    plugins = json.loads((REPO_ROOT / "nvim/lazy-lock.json").read_text())
+    pruned = {
+        "Comment.nvim",
+        "LuaSnip",
+        "barbar.nvim",
+        "comment-translate.nvim",
+        "git-conflict.nvim",
+        "lspsaga.nvim",
+        "nvim-regexplainer",
+        "persistence.nvim",
+    }
+    assert pruned.isdisjoint(plugins.keys())
+    kept = {
+        "ccc.nvim",
+        "inc-rename.nvim",
+        "neotest",
+        "noice.nvim",
+        "nvim-ts-autotag",
+        "oil.nvim",
+        "telescope.nvim",
+        "trouble.nvim",
+        "vimtex",
+    }
+    assert kept <= plugins.keys()
+
+
 def test_plugin_lock_pins_revisions_except_the_nix_managed_loader() -> None:
     plugins = json.loads((REPO_ROOT / "nvim/lazy-lock.json").read_text())
     assert isinstance(plugins, dict) and plugins
