@@ -43,14 +43,6 @@ return {
     },
   },
 
-  -- Conflict resolution
-  {
-    "akinsho/git-conflict.nvim",
-    version = "*",
-    event = "BufReadPost",
-    opts = {},
-  },
-
   -- Diff visualization
   {
     "sindrets/diffview.nvim",

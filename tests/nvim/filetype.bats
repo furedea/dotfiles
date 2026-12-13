@@ -13,7 +13,6 @@ local function stub()
 end
 package.preload.esa = stub
 package.preload.lazy = stub
-package.preload.persistence = stub
 dofile(root .. "/nvim/init.lua")
 vim.cmd.filetype("on")
 for _, path in ipairs({ "zsh/zshrc", "zsh/zshenv" }) do

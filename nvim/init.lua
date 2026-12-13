@@ -33,16 +33,6 @@ require("esa").setup()
 
 require("lazy").setup("plugins")
 
--- Auto-restore session when opening nvim without arguments
-vim.api.nvim_create_autocmd("VimEnter", {
-  nested = true,
-  callback = function()
-    if vim.fn.argc() == 0 then
-      require("persistence").load()
-    end
-  end,
-})
-
 vim.api.nvim_create_autocmd("BufReadPost", {
   pattern = { "*.json", "*.jsonl" },
   callback = function(args)

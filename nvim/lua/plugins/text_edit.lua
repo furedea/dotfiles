@@ -38,13 +38,6 @@ return {
     opts = {},
   },
 
-  -- Comment toggle
-  {
-    "numToStr/Comment.nvim",
-    event = "VeryLazy",
-    opts = {},
-  },
-
   -- Fuzzy finder
   {
     "nvim-telescope/telescope.nvim",
@@ -129,16 +122,5 @@ return {
         },
       })
     end,
-  },
-
-  -- Regex explainer
-  {
-    "bennypowers/nvim-regexplainer",
-    cmd = "RegexplainerToggle",
-    dependencies = {
-      "nvim-treesitter/nvim-treesitter",
-      "MunifTanjim/nui.nvim",
-    },
-    opts = { deps = { auto_install = false } },
   },
 }
