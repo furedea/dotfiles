@@ -214,6 +214,8 @@ def test_requested_kinds_accepts_only_rotate_with_at_most_one_known_kind(argumen
 
 
 @given(token=st.text(alphabet=SAFE_TOKEN_CHARS, min_size=1, max_size=40))
+@example("-i")
+@example("security")
 def test_keychain_safe_token_is_passed_on_stdin_only(token: str) -> None:
     calls: list[tuple[list[str], dict[str, object]]] = []
 
@@ -225,8 +227,11 @@ def test_keychain_safe_token_is_passed_on_stdin_only(token: str) -> None:
         review_token.store_in_keychain(review_token.CLAUDE_REVIEWER, token)
     assert len(calls) == 1
     command, called_kwargs = calls[0]
-    assert token in str(called_kwargs["input"])
-    assert token not in command
+    assert command == ["security", "-i"]
+    reviewer = review_token.CLAUDE_REVIEWER
+    assert called_kwargs["input"] == (
+        f"add-generic-password -U -a {reviewer.actions_entry} -s {reviewer.keychain_service} -w {token}\n"
+    )
 
 
 @given(

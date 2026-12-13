@@ -1,7 +1,7 @@
 """Property contracts for esa post numbers, argument acceptance, and exact name lookup."""
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 from tests.runtime import load_script_module
 
@@ -23,10 +23,37 @@ def test_positive_post_numbers_round_trip_as_digit_strings(number: int) -> None:
     assert esa.post_number(str(number)) == str(number)
 
 
+# `esa.post_number` validates with `str.isdigit()` and `int()` (`zsh/esa.py:36`),
+# so Unicode decimal digits (category Nd) are accepted and returned unchanged.
+@given(
+    digits=st.text(
+        alphabet=st.characters(categories=["Nd"], codec="utf-8"),
+        min_size=1,
+        max_size=6,
+    ).filter(lambda value: not value.isascii() and int(value) > 0)
+)
+@example("١٢")
+def test_non_ascii_decimal_post_numbers_round_trip(digits: str) -> None:
+    assert esa.post_number(digits) == digits
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("\u0660", "post number"),  # Arabic-Indic digit zero: isdigit but int() == 0
+        ("²", "invalid literal for int"),
+    ],
+)
+def test_unicode_digits_without_a_positive_int_value_are_rejected(value: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        esa.post_number(value)
+
+
 @given(
     value=st.one_of(
         st.booleans(),
         st.integers(max_value=0),
+        st.text(max_size=8).filter(lambda value: not value.isdigit()),
         st.builds(
             lambda digits, unsafe, rest: digits + unsafe + rest,
             st.text(alphabet="0123456789", max_size=6),
