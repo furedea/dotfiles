@@ -8,8 +8,13 @@ import textwrap
 from pathlib import Path
 
 import pytest
+from hypothesis import settings
 
 from tests.runtime import REPO_ROOT, CliRunner, StubWriter
+
+# Property tests here are pure; parallel load must not trip Hypothesis's per-example deadline.
+settings.register_profile("repo", deadline=None)
+settings.load_profile("repo")
 
 
 @pytest.fixture
