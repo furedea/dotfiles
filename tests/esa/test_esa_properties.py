@@ -1,7 +1,5 @@
 """Property contracts for esa post numbers, argument acceptance, and exact name lookup."""
 
-from unittest.mock import patch
-
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -126,7 +124,8 @@ def test_find_post_returns_the_unique_post_with_the_exact_full_name(data: st.Dat
     position = data.draw(st.integers(min_value=0, max_value=len(others)))
     posts = [{"category": other_category, "name": other_name, "number": 1} for other_category, other_name in others]
     posts.insert(position, {"category": category, "name": name, "number": number})
-    with patch.object(esa, "esa_json", return_value={"posts": posts}):
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(esa, "esa_json", lambda *_arguments: {"posts": posts})
         assert esa.find_post(f"{category}/{name}") == str(number)
 
 
@@ -150,6 +149,7 @@ def test_find_post_rejects_zero_or_multiple_exact_matches(data: st.DataObject) -
             {"category": category, "name": name, "number": 1},
             {"category": category, "name": name, "number": 2},
         ]
-    with patch.object(esa, "esa_json", return_value={"posts": posts}):
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(esa, "esa_json", lambda *_arguments: {"posts": posts})
         with pytest.raises(ValueError, match="uniquely"):
             esa.find_post(f"{category}/{name}")

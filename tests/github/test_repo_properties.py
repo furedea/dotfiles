@@ -4,7 +4,6 @@ import json
 from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
 from urllib.parse import unquote
 
 import pytest
@@ -216,11 +215,18 @@ def test_requested_kinds_accepts_only_rotate_with_at_most_one_known_kind(argumen
 
 @given(token=st.text(alphabet=SAFE_TOKEN_CHARS, min_size=1, max_size=40))
 def test_keychain_safe_token_is_passed_on_stdin_only(token: str) -> None:
-    with patch.object(review_token.subprocess, "run") as run:
+    calls: list[tuple[list[str], dict[str, object]]] = []
+
+    def fake_run(command: list[str], **kwargs: object) -> None:
+        calls.append((command, kwargs))
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(review_token.subprocess, "run", fake_run)
         review_token.store_in_keychain(review_token.CLAUDE_REVIEWER, token)
-    run.assert_called_once()
-    assert token in run.call_args.kwargs["input"]
-    assert token not in run.call_args.args[0]
+    assert len(calls) == 1
+    command, called_kwargs = calls[0]
+    assert token in str(called_kwargs["input"])
+    assert token not in command
 
 
 @given(
@@ -229,10 +235,16 @@ def test_keychain_safe_token_is_passed_on_stdin_only(token: str) -> None:
     suffix=st.text(alphabet=SAFE_TOKEN_CHARS, max_size=12),
 )
 def test_token_with_keychain_unsafe_characters_never_reaches_security(prefix: str, unsafe: str, suffix: str) -> None:
-    with patch.object(review_token.subprocess, "run") as run:
+    calls: list[tuple[list[str], dict[str, object]]] = []
+
+    def fake_run(command: list[str], **kwargs: object) -> None:
+        calls.append((command, kwargs))
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(review_token.subprocess, "run", fake_run)
         with pytest.raises(ValueError, match="cannot carry safely"):
             review_token.store_in_keychain(review_token.CLAUDE_REVIEWER, prefix + unsafe + suffix)
-    run.assert_not_called()
+    assert calls == []
 
 
 @given(
@@ -247,7 +259,9 @@ def test_token_with_keychain_unsafe_characters_never_reaches_security(prefix: st
     ),
 )
 def test_review_token_targets_keep_every_non_excluded_name_under_the_owner(owner: str, names: list[str]) -> None:
-    with patch.object(review_token, "output", side_effect=[owner, "\n".join(names)]):
+    outputs = iter([owner, "\n".join(names)])
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(review_token, "output", lambda *_arguments: next(outputs))
         targets = review_token.review_token_targets()
 
     counts: Counter[str] = Counter()
