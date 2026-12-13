@@ -20,6 +20,7 @@ desktop.ini
 # Language tool caches
 .pytest_cache/
 .ruff_cache/
+.hypothesis/
 .venv/
 __pycache__/
 *.py[cod]
