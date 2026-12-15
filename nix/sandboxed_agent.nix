@@ -26,6 +26,7 @@ let
   # pi signs in to ChatGPT (openai-codex), so it also reaches chatgpt.com and auth.openai.com; Freehand's
   # ChatGPT sign-in uses auth.openai.com and api.openai.com, and its API keys api.openai.com and api.anthropic.com.
   # pi's Command Code provider reads its model list and sends every request through api.commandcode.ai.
+  # pi's Google AI Ultra sign-in (google-ai-ultra) gets and refreshes its tokens at oauth2.googleapis.com.
   modelApiHosts = [
     "api.anthropic.com"
     "api.commandcode.ai"
@@ -34,6 +35,7 @@ let
     "auth.openai.com"
     "chatgpt.com"
     "generativelanguage.googleapis.com"
+    "oauth2.googleapis.com"
   ];
 
   # Each agent writes its own state under stateDir. What agent-harness deploys there (hook

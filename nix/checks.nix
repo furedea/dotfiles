@@ -237,6 +237,7 @@ let
     "auth.openai.com"
     "chatgpt.com"
     "generativelanguage.googleapis.com"
+    "oauth2.googleapis.com"
   ];
   sandboxedAgentPolicyContracts =
     name:
