@@ -33,7 +33,7 @@
       url = "github:furedea/agent-platform";
       inputs = {
         nixpkgs.follows = "nixpkgs";
-        nixpkgs-unstable.follows = "nixpkgs-unstable";
+        treefmt-config.follows = "treefmt-config";
       };
     };
     treefmt-config = {
