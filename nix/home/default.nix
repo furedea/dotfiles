@@ -965,6 +965,35 @@ in
     };
   }
   // {
+    # Weekly background upgrade for Homebrew formulae and casks without built-in auto-updates (no --greedy).
+    brew-upgrade = {
+      enable = true;
+      config = {
+        ProgramArguments = [
+          "/opt/homebrew/bin/brew"
+          "upgrade"
+        ];
+        StartCalendarInterval = [
+          {
+            Weekday = 0;
+            Hour = 11;
+            Minute = 0;
+          }
+        ];
+        EnvironmentVariables = {
+          HOME = config.home.homeDirectory;
+          HOMEBREW_NO_ANALYTICS = "1";
+          HOMEBREW_NO_ENV_HINTS = "1";
+          PATH = "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin";
+        };
+        WorkingDirectory = config.home.homeDirectory;
+        ProcessType = "Background";
+        StandardOutPath = "${config.home.homeDirectory}/Library/Logs/brew-upgrade.log";
+        StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/brew-upgrade.log";
+      };
+    };
+  }
+  // {
     # GUI apps started from the Dock or Spotlight inherit launchd's environment, not .zshenv (ADR-0048).
     t3-telemetry-off = {
       enable = true;
