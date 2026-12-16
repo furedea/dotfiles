@@ -1232,6 +1232,25 @@ in
       homebrew-analytics-disabled =
         (mbp.homebrew.onActivation.extraEnv.HOMEBREW_NO_ANALYTICS or null) == "1"
         && (mba.homebrew.onActivation.extraEnv.HOMEBREW_NO_ANALYTICS or null) == "1";
+      homebrew-on-activation-no-upgrade =
+        mbp.homebrew.onActivation.upgrade == false && mba.homebrew.onActivation.upgrade == false;
+      blender-not-installed-by-homebrew =
+        !(builtins.elem "blender" mbp.homebrew.casks) && !(builtins.elem "blender" mba.homebrew.casks);
+      brew-upgrade-weekly-launchd-agent =
+        mbpHome.launchd.agents.brew-upgrade.enable
+        && mbaHome.launchd.agents.brew-upgrade.enable
+        &&
+          mbpHome.launchd.agents.brew-upgrade.config.ProgramArguments == [
+            "/opt/homebrew/bin/brew"
+            "upgrade"
+          ]
+        &&
+          mbaHome.launchd.agents.brew-upgrade.config.ProgramArguments == [
+            "/opt/homebrew/bin/brew"
+            "upgrade"
+          ]
+        && mbpHome.launchd.agents.brew-upgrade.config.EnvironmentVariables.HOMEBREW_NO_ANALYTICS == "1"
+        && mbaHome.launchd.agents.brew-upgrade.config.EnvironmentVariables.HOMEBREW_NO_ANALYTICS == "1";
       no-homebrew-unused-apps = !(lib.hasInfix ''"firefox"'' mbp.homebrew.brewfile);
       # tinycast resolves from homebrew/cask; no third-party tap is trusted for it.
       tinycast-from-official-cask =

@@ -395,7 +395,8 @@ in
     enable = true;
     onActivation = {
       autoUpdate = true;
-      upgrade = true;
+      # Non-auto-updating packages are upgraded weekly by the brew-upgrade launchd agent.
+      upgrade = false;
       cleanup = "uninstall";
       extraFlags = [ "--force" ];
       # brew bundle runs under sudo and does not inherit the user's shell environment.
@@ -416,7 +417,6 @@ in
 
     casks = [
       "1password"
-      "blender"
       "chatgpt"
       "claude"
       "deepl"

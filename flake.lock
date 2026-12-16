@@ -40,11 +40,11 @@
         "treefmt-config": "treefmt-config"
       },
       "locked": {
-        "lastModified": 1797316683,
-        "narHash": "sha256-CDSDO2vsoItjjKi3o0RVX2G6mddF3ePlFmawXb6LVIc=",
+        "lastModified": 1797432820,
+        "narHash": "sha256-kgwZrvcUYj++wdlXIptBlIyfLH7cBBrXqYx+Ss59g9U=",
         "owner": "furedea",
         "repo": "agent-harness",
-        "rev": "15d88ab6882aca14a2389da998d6d9b1e2ed1a79",
+        "rev": "2b8ee4a5544b413f479eda6fc51e24e03580b7db",
         "type": "github"
       },
       "original": {
