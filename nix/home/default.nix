@@ -984,6 +984,7 @@ in
           HOME = config.home.homeDirectory;
           HOMEBREW_NO_ANALYTICS = "1";
           HOMEBREW_NO_ENV_HINTS = "1";
+          HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS = "1";
           PATH = "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin";
         };
         WorkingDirectory = config.home.homeDirectory;

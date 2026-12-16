@@ -1250,7 +1250,13 @@ in
             "upgrade"
           ]
         && mbpHome.launchd.agents.brew-upgrade.config.EnvironmentVariables.HOMEBREW_NO_ANALYTICS == "1"
-        && mbaHome.launchd.agents.brew-upgrade.config.EnvironmentVariables.HOMEBREW_NO_ANALYTICS == "1";
+        && mbaHome.launchd.agents.brew-upgrade.config.EnvironmentVariables.HOMEBREW_NO_ANALYTICS == "1"
+        &&
+          mbpHome.launchd.agents.brew-upgrade.config.EnvironmentVariables.HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS
+          == "1"
+        &&
+          mbaHome.launchd.agents.brew-upgrade.config.EnvironmentVariables.HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS
+          == "1";
       no-homebrew-unused-apps = !(lib.hasInfix ''"firefox"'' mbp.homebrew.brewfile);
       # tinycast resolves from homebrew/cask; no third-party tap is trusted for it.
       tinycast-from-official-cask =
