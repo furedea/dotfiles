@@ -9,6 +9,8 @@ import pytest
 from tests.runtime import REPO_ROOT, StubWriter
 
 SCRIPT = REPO_ROOT / "doctor/harness_doctor.py"
+
+pytestmark = pytest.mark.stateful
 # Outcomes the stub check reads: PASS exits 0, anything else exits 1.
 PASS = "pass"
 FAIL = "fail"

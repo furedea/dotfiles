@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 
+import pytest
 from tests.runtime import REPO_ROOT
 
 
@@ -12,6 +13,7 @@ def test_neovim_does_not_bootstrap_lazy_from_github() -> None:
     assert "https://github.com/folke/lazy.nvim.git" not in source
 
 
+@pytest.mark.stateful
 def test_plugin_lock_is_not_ignored_by_git() -> None:
     result = subprocess.run(
         ["git", "check-ignore", "nvim/lazy-lock.json"],

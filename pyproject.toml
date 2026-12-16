@@ -9,6 +9,9 @@ dependencies = []
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = ["-n", "auto"]
+markers = [
+  "stateful: starts a process, uses the network, or writes outside a temporary directory; an unmarked test is pure",
+]
 
 [tool.deptry]
 ignore_notebooks = true

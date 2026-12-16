@@ -28,6 +28,7 @@ from tests.github.release_support import (
 from tests.runtime import REPO_ROOT, CliRunner, StubWriter
 
 
+@pytest.mark.stateful
 def test_configure_registers_the_client_id_and_the_key_on_a_releasing_repository(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -51,6 +52,7 @@ def test_configure_registers_the_client_id_and_the_key_on_a_releasing_repository
     assert_key_never_exposed(release, result)
 
 
+@pytest.mark.stateful
 def test_configure_skips_a_repository_whose_workflows_do_not_reference_the_secret(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -64,6 +66,7 @@ def test_configure_skips_a_repository_whose_workflows_do_not_reference_the_secre
     assert "Created ruleset on furedea/alpha" in result.stdout
 
 
+@pytest.mark.stateful
 def test_configure_skips_a_repository_that_only_mentions_the_secret_name(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -79,6 +82,7 @@ def test_configure_skips_a_repository_that_only_mentions_the_secret_name(
 @pytest.mark.parametrize(
     "expression", ["${{ secrets.RELEASE_APP_PRIVATE_KEY }}", "${{ secrets['RELEASE_APP_PRIVATE_KEY'] }}"]
 )
+@pytest.mark.stateful
 def test_configure_recognizes_every_form_of_secret_expression(
     run_cli: CliRunner, release: Path, executable: StubWriter, expression: str
 ) -> None:
@@ -89,6 +93,7 @@ def test_configure_recognizes_every_form_of_secret_expression(
     assert len(gh_calls(release, "secret", "set")) == 1
 
 
+@pytest.mark.stateful
 def test_configure_reads_a_workflow_whose_file_name_has_a_space(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -99,6 +104,7 @@ def test_configure_reads_a_workflow_whose_file_name_has_a_space(
     assert len(gh_calls(release, "secret", "set")) == 1
 
 
+@pytest.mark.stateful
 def test_configure_skips_a_repository_without_workflows_and_never_touches_1password(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -110,6 +116,7 @@ def test_configure_skips_a_repository_without_workflows_and_never_touches_1passw
     assert not gh_calls(release, "secret")
 
 
+@pytest.mark.stateful
 def test_configure_reads_every_workflow_file_before_deciding(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -121,6 +128,7 @@ def test_configure_reads_every_workflow_file_before_deciding(
     assert len(gh_calls(release, "secret", "set")) == 1
 
 
+@pytest.mark.stateful
 def test_configure_reads_only_the_release_apps_item_never_the_agent_apps(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -141,6 +149,7 @@ def test_sources_name_neither_the_agent_apps_item_nor_its_client_id_nor_its_key_
         assert forbidden not in source
 
 
+@pytest.mark.stateful
 def test_the_key_is_found_by_content_whatever_the_field_is_called(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -156,6 +165,7 @@ def test_the_key_is_found_by_content_whatever_the_field_is_called(
     assert gh_calls(release, "secret", "set")[0]["stdin"] == KEY
 
 
+@pytest.mark.stateful
 def test_configure_warns_without_registering_a_secret_when_the_item_holds_no_private_key(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -169,6 +179,7 @@ def test_configure_warns_without_registering_a_secret_when_the_item_holds_no_pri
     assert gh_calls(release, "variable", "set") and not gh_calls(release, "secret", "set")
 
 
+@pytest.mark.stateful
 def test_configure_warns_that_the_item_was_not_found_when_it_does_not_exist(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -182,6 +193,7 @@ def test_configure_warns_that_the_item_was_not_found_when_it_does_not_exist(
     assert not gh_calls(release, "secret", "set")
 
 
+@pytest.mark.stateful
 def test_configure_warns_when_1password_is_not_installed(run_cli: CliRunner, release: Path) -> None:
     with_workflow(release, "alpha", RELEASING_WORKFLOW)
     result = configure(run_cli)
@@ -190,6 +202,7 @@ def test_configure_warns_when_1password_is_not_installed(run_cli: CliRunner, rel
     assert not gh_calls(release, "secret", "set")
 
 
+@pytest.mark.stateful
 def test_configure_requires_signing_in_when_1password_is_installed_but_signed_out(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -201,6 +214,7 @@ def test_configure_requires_signing_in_when_1password_is_installed_but_signed_ou
     assert not gh_calls(release, "secret", "set")
 
 
+@pytest.mark.stateful
 def test_the_key_stored_as_a_1password_document_is_registered(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -215,6 +229,7 @@ def test_the_key_stored_as_a_1password_document_is_registered(
     assert_key_never_exposed(release, result)
 
 
+@pytest.mark.stateful
 def test_a_document_without_a_pem_key_is_reported_without_printing_its_content(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -227,6 +242,7 @@ def test_a_document_without_a_pem_key_is_reported_without_printing_its_content(
     assert not gh_calls(release, "secret", "set")
 
 
+@pytest.mark.stateful
 def test_a_field_key_is_read_without_downloading_a_document(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -237,6 +253,7 @@ def test_a_field_key_is_read_without_downloading_a_document(
     assert not release_document_reads(release)
 
 
+@pytest.mark.stateful
 def test_configure_neither_calls_the_installation_endpoints_nor_prints_an_installation_step(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -248,12 +265,14 @@ def test_configure_neither_calls_the_installation_endpoints_nor_prints_an_instal
     assert "install" not in (result.stdout + result.stderr).lower()
 
 
+@pytest.mark.stateful
 def test_the_skip_message_says_to_merge_the_workflow_first(run_cli: CliRunner, release: Path) -> None:
     with_workflow(release, "alpha", PLAIN_WORKFLOW)
     result = configure(run_cli)
     assert "merge the workflow that reads it into the default branch first" in result.stdout
 
 
+@pytest.mark.stateful
 def test_a_failed_secret_registration_never_prints_the_key(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -265,6 +284,7 @@ def test_a_failed_secret_registration_never_prints_the_key(
     assert_key_never_exposed(release, result)
 
 
+@pytest.mark.stateful
 def test_register_reaches_only_releasing_target_repositories(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -281,6 +301,7 @@ def test_register_reaches_only_releasing_target_repositories(
     assert_key_never_exposed(release, result)
 
 
+@pytest.mark.stateful
 def test_register_continues_past_failures_and_reports_counts(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -294,6 +315,7 @@ def test_register_continues_past_failures_and_reports_counts(
     assert_key_never_exposed(release, result)
 
 
+@pytest.mark.stateful
 def test_register_reads_a_key_stored_as_a_document(run_cli: CliRunner, release: Path, executable: StubWriter) -> None:
     with_workflow(release, "alpha", RELEASING_WORKFLOW)
     with_stored_document(release, executable)
@@ -303,6 +325,7 @@ def test_register_reads_a_key_stored_as_a_document(run_cli: CliRunner, release: 
     assert_key_never_exposed(release, result)
 
 
+@pytest.mark.stateful
 def test_register_registers_nothing_without_a_stored_key(
     run_cli: CliRunner, release: Path, executable: StubWriter
 ) -> None:
@@ -315,6 +338,7 @@ def test_register_registers_nothing_without_a_stored_key(
 
 
 @pytest.mark.parametrize("arguments", [(), ("rotate",), ("register", "extra")])
+@pytest.mark.stateful
 def test_release_app_requires_exactly_the_register_argument(
     run_cli: CliRunner, release: Path, arguments: tuple[str, ...]
 ) -> None:
@@ -325,6 +349,7 @@ def test_release_app_requires_exactly_the_register_argument(
 
 
 @pytest.mark.parametrize("command", ["configure", "release-app"])
+@pytest.mark.stateful
 def test_usage_says_that_the_workflow_must_be_merged_first(run_cli: CliRunner, release: Path, command: str) -> None:
     result = run_cli(SCRIPT, command)
     assert "default-branch" in result.stderr and "merge" in result.stderr
@@ -332,6 +357,7 @@ def test_usage_says_that_the_workflow_must_be_merged_first(run_cli: CliRunner, r
     assert not calls(release)
 
 
+@pytest.mark.stateful
 def test_usage_lists_the_release_app_command(run_cli: CliRunner, release: Path) -> None:
     result = run_cli(SCRIPT)
     assert "release-app" in result.stderr

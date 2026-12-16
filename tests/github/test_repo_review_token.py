@@ -10,7 +10,7 @@ from tests.runtime import REPO_ROOT, CliRunner, StubWriter
 SCRIPT = "github/repo.py"
 TOKEN = "sk-ant-oat01-FAKE_token.value-123"
 OLD_TOKEN = "sk-ant-oat01-OLD_token.value-999"
-CODEX_TOKEN = "github_pat_11FAKE_codex_token_456"
+CODEX_TOKEN = "github_pat_" + "11FAKE_codex_token_456"
 CLAUDE_ITEM = "op_Claude_review_token"
 CODEX_ITEM = "op_Codex_review_token"
 CLAUDE_KEYCHAIN = "keychain_claude-review-token"
@@ -155,6 +155,7 @@ def test_exclusion_list_names_repositories_that_never_receive_the_token() -> Non
     assert {"splitwise-api-practice", "furedea", "obsidian"} <= set(data)
 
 
+@pytest.mark.stateful
 def test_usage_lists_the_review_token_command(run_cli: CliRunner, review: Path) -> None:
     result = run_cli(SCRIPT, "--help")
     assert "review-token" in result.stderr
@@ -164,6 +165,7 @@ def test_usage_lists_the_review_token_command(run_cli: CliRunner, review: Path) 
     assert not calls(review)
 
 
+@pytest.mark.stateful
 def test_rotate_rejects_an_unknown_token_kind(run_cli: CliRunner, review: Path) -> None:
     result = run_cli(SCRIPT, "review-token", "rotate", "gemini", payload=TOKEN + "\n")
     assert result.returncode == 1
@@ -171,6 +173,7 @@ def test_rotate_rejects_an_unknown_token_kind(run_cli: CliRunner, review: Path) 
     assert not calls(review)
 
 
+@pytest.mark.stateful
 def test_rotate_codex_asks_for_a_fine_grained_token_and_registers_it(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -189,6 +192,7 @@ def test_rotate_codex_asks_for_a_fine_grained_token_and_registers_it(
     assert_token_never_exposed(review, result, CODEX_TOKEN)
 
 
+@pytest.mark.stateful
 def test_rotate_codex_keeps_its_own_one_password_item(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -200,6 +204,7 @@ def test_rotate_codex_keeps_its_own_one_password_item(
     assert (review / CLAUDE_ITEM).read_text() == TOKEN
 
 
+@pytest.mark.stateful
 def test_rotate_without_a_kind_rotates_claude_then_codex(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -212,6 +217,7 @@ def test_rotate_without_a_kind_rotates_claude_then_codex(
     assert names == ["CLAUDE_CODE_OAUTH_TOKEN"] * 3 + ["CODEX_REVIEW_TOKEN"] * 3
 
 
+@pytest.mark.stateful
 def test_rotate_starts_claude_setup_token(run_cli: CliRunner, review: Path, executable: StubWriter) -> None:
     executable("security", SECURITY_STUB)
     result = rotate(run_cli)
@@ -219,6 +225,7 @@ def test_rotate_starts_claude_setup_token(run_cli: CliRunner, review: Path, exec
     assert [row["args"] for row in calls(review, "claude")] == [["setup-token"]]
 
 
+@pytest.mark.stateful
 def test_rotate_stores_in_one_password_when_signed_in(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -236,6 +243,7 @@ def one_password_writes(root: Path) -> list[list[str]]:
     return [row["args"] for row in calls(root, "op") if row["args"][:2] in (["item", "create"], ["item", "edit"])]
 
 
+@pytest.mark.stateful
 def test_rotate_creates_the_one_password_item_when_none_exists(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -246,6 +254,7 @@ def test_rotate_creates_the_one_password_item_when_none_exists(
     assert_token_never_exposed(review, result)
 
 
+@pytest.mark.stateful
 def test_rotate_updates_the_existing_one_password_item_in_place(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -259,6 +268,7 @@ def test_rotate_updates_the_existing_one_password_item_in_place(
     assert_token_never_exposed(review, result)
 
 
+@pytest.mark.stateful
 def test_rotate_stores_in_keychain_when_one_password_is_not_installed(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -270,6 +280,7 @@ def test_rotate_stores_in_keychain_when_one_password_is_not_installed(
     assert_token_never_exposed(review, result)
 
 
+@pytest.mark.stateful
 def test_rotate_requires_signing_in_when_one_password_is_installed_but_signed_out(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -284,6 +295,7 @@ def test_rotate_requires_signing_in_when_one_password_is_installed_but_signed_ou
     assert not secret_sets(review)
 
 
+@pytest.mark.stateful
 def test_rotate_passes_the_token_to_keychain_only_on_stdin(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -293,6 +305,7 @@ def test_rotate_passes_the_token_to_keychain_only_on_stdin(
     assert TOKEN in write["stdin"]
 
 
+@pytest.mark.stateful
 def test_rotate_registers_the_token_on_stdin_for_every_target(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -306,6 +319,7 @@ def test_rotate_registers_the_token_on_stdin_for_every_target(
     assert "registered=3 failed=0" in result.stdout
 
 
+@pytest.mark.stateful
 def test_targets_are_owned_unarchived_non_fork_and_not_excluded(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -320,6 +334,7 @@ def test_targets_are_owned_unarchived_non_fork_and_not_excluded(
     assert "--source" in listing
 
 
+@pytest.mark.stateful
 def test_rotate_continues_past_failures_and_reports_counts(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -332,6 +347,7 @@ def test_rotate_continues_past_failures_and_reports_counts(
     assert_token_never_exposed(review, result)
 
 
+@pytest.mark.stateful
 def test_rotate_rejects_an_empty_token_without_registering(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -342,6 +358,7 @@ def test_rotate_rejects_an_empty_token_without_registering(
     assert not (review / CLAUDE_KEYCHAIN).exists()
 
 
+@pytest.mark.stateful
 def test_rotate_rejects_a_token_the_keychain_command_cannot_carry_safely(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -353,6 +370,7 @@ def test_rotate_rejects_a_token_the_keychain_command_cannot_carry_safely(
     assert "bad token" not in result.stdout + result.stderr
 
 
+@pytest.mark.stateful
 def test_rotate_registers_nothing_when_the_token_cannot_be_stored(run_cli: CliRunner, review: Path) -> None:
     result = rotate(run_cli)
     assert result.returncode == 1
@@ -360,6 +378,7 @@ def test_rotate_registers_nothing_when_the_token_cannot_be_stored(run_cli: CliRu
     assert_token_never_exposed(review, result)
 
 
+@pytest.mark.stateful
 def test_stored_token_is_read_from_one_password_only_when_it_is_usable(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -374,6 +393,7 @@ def test_stored_token_is_read_from_one_password_only_when_it_is_usable(
     assert not calls(review, "security")
 
 
+@pytest.mark.stateful
 def test_stored_token_is_read_from_keychain_when_one_password_is_not_installed(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -386,6 +406,7 @@ def test_stored_token_is_read_from_keychain_when_one_password_is_not_installed(
     assert_token_never_exposed(review, result)
 
 
+@pytest.mark.stateful
 def test_stored_token_never_falls_back_to_keychain_when_one_password_has_no_item(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -399,6 +420,7 @@ def test_stored_token_never_falls_back_to_keychain_when_one_password_has_no_item
     assert not calls(review, "security")
 
 
+@pytest.mark.stateful
 def test_configure_requires_signing_in_when_one_password_is_installed_but_signed_out(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -412,6 +434,7 @@ def test_configure_requires_signing_in_when_one_password_is_installed_but_signed
     assert not calls(review, "security")
 
 
+@pytest.mark.stateful
 def test_failed_one_password_write_keeps_the_previous_item_and_registers_nothing(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -423,6 +446,7 @@ def test_failed_one_password_write_keeps_the_previous_item_and_registers_nothing
     assert not secret_sets(review)
 
 
+@pytest.mark.stateful
 def test_configure_registers_the_stored_token_on_that_repository_only(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -434,6 +458,7 @@ def test_configure_registers_the_stored_token_on_that_repository_only(
     assert any(row["args"][:2] == ["api", "repos/furedea/alpha"] for row in calls(review, "gh"))
 
 
+@pytest.mark.stateful
 def test_configure_registers_every_stored_review_token(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -448,6 +473,7 @@ def test_configure_registers_every_stored_review_token(
     }
 
 
+@pytest.mark.stateful
 def test_configure_warns_only_about_the_missing_review_token(
     run_cli: CliRunner, review: Path, executable: StubWriter
 ) -> None:
@@ -460,6 +486,7 @@ def test_configure_warns_only_about_the_missing_review_token(
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in result.stderr
 
 
+@pytest.mark.stateful
 def test_configure_without_stored_token_warns_and_applies_other_settings(run_cli: CliRunner, review: Path) -> None:
     result = run_cli(SCRIPT, "configure", "furedea/alpha")
     assert result.returncode == 0, result.stderr
