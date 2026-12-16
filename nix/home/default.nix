@@ -1084,7 +1084,7 @@ in
       run /bin/launchctl kickstart "gui/$(id -u)/${config.launchd.agents.harness-doctor.config.Label}" \
         || echo "harness-doctor: could not start the run after this switch" >&2
     '';
-    # pi owns ~/.pi/agent/settings.json, so merge the default model, thinking levels, and codemode tool in instead of linking the file.
+    # pi owns ~/.pi/agent/settings.json, so merge the thinking levels and codemode tool in instead of linking the file; agent-harness owns the default model.
     piCommandCodeSettings = lib.hm.dag.entryAfter [
       "linkGeneration"
     ] piCommandCode.mergeSettings;

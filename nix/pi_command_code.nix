@@ -55,13 +55,6 @@ let
     "${providerId}/${deepseekFlash}" = "high";
   };
 
-  # T3 Code's pi provider offers only "Pi default", so pi's own default is the model the owner works with.
-  defaultModelSettings = {
-    defaultProvider = providerId;
-    defaultModel = museEmber;
-    defaultThinkingLevel = "max";
-  };
-
   # Pi's built-in codemode: a script runs in a QuickJS worker inside the same srt sandbox, and every tool it
   # calls goes through the same tool_call/tool_result hooks as a direct call, so enabling it changes no guard.
   # "+codemode" adds the tool to pi's default selection instead of replacing it.
@@ -71,10 +64,10 @@ let
   };
 
   # settings.json is mutable: pi rewrites it for the default model and every level the owner saves, so Home
-  # Manager must not own it. Merge into it instead: the levels keep any value that is already there, while the
-  # default model and codemode are declared here, so a model picked inside pi lasts until the next switch.
-  # The declared tools are added to the saved defaultTools entries (their opposite entries are dropped), and
-  # other codemode keys the owner saved stay.
+  # Manager must not own it. Merge into it instead: the levels keep any value that is already there, while
+  # codemode is declared here. The default provider, model, and thinking level come from agent-config's pi
+  # settings via agent-harness and are preserved untouched. The declared tools are added to the saved
+  # defaultTools entries (their opposite entries are dropped), and other codemode keys the owner saved stay.
   mergeSettings = ''
     settings="$HOME/.pi/agent/settings.json"
     if [ -L "$settings" ]; then
@@ -84,11 +77,9 @@ let
       [ -f "$settings" ] || echo '{}' >"$settings"
       merged="$(mktemp "$settings.XXXXXX")"
       if ${lib.getExe pkgs.jq} --argjson levels ${lib.escapeShellArg (builtins.toJSON thinkingLevels)} \
-        --argjson defaults ${lib.escapeShellArg (builtins.toJSON defaultModelSettings)} \
         --argjson codemode ${lib.escapeShellArg (builtins.toJSON codemodeSettings.codemode)} \
         --argjson tools ${lib.escapeShellArg (builtins.toJSON codemodeSettings.defaultTools)} \
-        '. + $defaults
-         | .modelThinkingLevels = ($levels + (.modelThinkingLevels // {}))
+        '.modelThinkingLevels = ($levels + (.modelThinkingLevels // {}))
          | .codemode = ((if (.codemode | type) == "object" then .codemode else {} end) + $codemode)
          | [$tools[] | if startswith("+") then "-" + .[1:] elif startswith("-") then "+" + .[1:] else empty end] as $opposites
          | .defaultTools = (
@@ -111,7 +102,6 @@ in
     extension
     modelsJson
     thinkingLevels
-    defaultModelSettings
     codemodeSettings
     mergeSettings
     ;

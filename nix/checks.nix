@@ -1806,8 +1806,8 @@ in
           touch "$out"
         '';
 
-    # pi rewrites settings.json itself, so the activation must declare the default model, the levels, and
-    # the codemode tool, and keep what pi or the owner saved otherwise.
+    # pi rewrites settings.json itself, so the activation must declare the levels and the codemode tool, keep
+    # the default model written by agent-harness, and keep what pi or the owner saved otherwise.
     pi-command-code-settings =
       pkgs.runCommand "pi-command-code-settings"
         {
@@ -1825,23 +1825,23 @@ in
           settings="$PWD/home/.pi/agent/settings.json"
           levels() { jq -c '.modelThinkingLevels' "$settings"; }
 
-          # A first run creates the file with the default model, which T3 Code shows as "Pi default", both
-          # levels, and codemode added to the default tools.
+          # A first run creates the file with both levels and codemode added to the default tools, and leaves
+          # the default provider, model, and thinking level to agent-harness.
           activate
-          jq -e '.defaultProvider == "command-code"
-            and .defaultModel == "meta/muse-ember-1.1:free"
-            and .defaultThinkingLevel == "max"
+          jq -e '(has("defaultProvider") | not)
+            and (has("defaultModel") | not)
+            and (has("defaultThinkingLevel") | not)
             and .defaultTools == ["+codemode"]
             and .codemode.mode == "on"' "$settings" >/dev/null
           [ "$(levels)" = '{"command-code/deepseek/deepseek-v4.1-flash":"high","command-code/meta/muse-ember-1.1:free":"max"}' ]
 
-          # Other keys survive, a level pi saved wins, the declared defaults replace the previous ones, codemode
+          # Other keys survive, the default model stays as agent-harness wrote it, a level pi saved wins, codemode
           # is added after the tool entries pi or the owner saved, and a repeat run changes nothing.
-          printf '{"defaultProvider":"openai-codex","defaultModel":"gpt-5.6-luna","theme":"dark","defaultTools":["read","+grep","-write"],"codemode":{"mode":"only","inlineBudget":1234},"modelThinkingLevels":{"command-code/meta/muse-ember-1.1:free":"high","other/m":"low"}}' >"$settings"
+          printf '{"defaultProvider":"openai-codex","defaultModel":"gpt-5.6-luna","defaultThinkingLevel":"high","theme":"dark","defaultTools":["read","+grep","-write"],"codemode":{"mode":"only","inlineBudget":1234},"modelThinkingLevels":{"command-code/meta/muse-ember-1.1:free":"high","other/m":"low"}}' >"$settings"
           activate
-          jq -e '.defaultProvider == "command-code"
-            and .defaultModel == "meta/muse-ember-1.1:free"
-            and .defaultThinkingLevel == "max"
+          jq -e '.defaultProvider == "openai-codex"
+            and .defaultModel == "gpt-5.6-luna"
+            and .defaultThinkingLevel == "high"
             and .theme == "dark"
             and .defaultTools == ["read", "+grep", "-write", "+codemode"]
             and .codemode.mode == "on"
