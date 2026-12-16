@@ -10,6 +10,8 @@ from tests.runtime import REPO_ROOT, CliRunner, StubWriter
 
 SCRIPT = "github/repo.py"
 
+pytestmark = pytest.mark.stateful
+
 
 @pytest.fixture
 def remote(tmp_path: Path, executable: StubWriter, monkeypatch: pytest.MonkeyPatch) -> Path:
