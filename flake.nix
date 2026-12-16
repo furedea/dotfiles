@@ -224,6 +224,8 @@
             packages = [
               lintTools.treefmt
               shellPkgs.bats
+              # `bats --jobs` runs tests through GNU parallel.
+              shellPkgs.parallel
               shellPkgs.commitlint
               # The same dprint the Home Manager profile gives the editor.
               shellUnstable.dprint
