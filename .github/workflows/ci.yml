@@ -106,6 +106,9 @@ jobs:
       - name: Run deptry
         run: uv run --group depcheck deptry .
 
+      - name: Audit Python dependencies
+        run: uv audit --frozen --preview-features audit-command
+
   nix-check:
     uses: furedea/reusable-workflows/.github/workflows/nix-check.yml@d7f40c69bf95cfe3de9bece6cf244ccdd292b448 # v3.0.0
     permissions:
