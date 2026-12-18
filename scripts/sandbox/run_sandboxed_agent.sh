@@ -14,6 +14,9 @@ readonly SRT_BIN="${SANDBOX_SRT_BIN:?SANDBOX_SRT_BIN is required}"
 # Set to 1 only for an agent whose "--version" is known to exit before it reads anything (see is_version_query).
 readonly VERSION_QUERY_UNWRAPPED="${SANDBOX_VERSION_QUERY_UNWRAPPED:-0}"
 readonly TOOLS_PATH="${SANDBOX_TOOLS_PATH:?SANDBOX_TOOLS_PATH is required}"
+# A launcher started from the home directory may use this dedicated directory as its launch directory instead
+# of refusing the launch. Empty for agents whose hosts do not probe from the home directory.
+readonly HOME_FALLBACK_DIR="${SANDBOX_HOME_FALLBACK_DIR:-}"
 # The agent inherits the caller's PATH; only the steps before srt starts use TOOLS_PATH.
 readonly CALLER_PATH="$PATH"
 export PATH="$TOOLS_PATH"
@@ -279,6 +282,17 @@ function main() {
 
   local _launch_dir
   _launch_dir="$(pwd -P)"
+  if [[ -n "$HOME_FALLBACK_DIR" ]]; then
+    local _home
+    local _fallback="$HOME_FALLBACK_DIR"
+    _home="$(cd "$HOME" && pwd -P)" || fail "the home directory is not accessible: $HOME"
+    _fallback="${_fallback/#\~/$HOME}"
+    if [[ "$_launch_dir" == "$_home" ]]; then
+      mkdir -p "$_fallback" || fail "could not create the home fallback directory: $_fallback"
+      cd "$_fallback" || fail "could not enter the home fallback directory: $_fallback"
+      _launch_dir="$(pwd -P)"
+    fi
+  fi
   require_narrow_launch_dir "$_launch_dir"
   require_unprotected_launch_dir "$_launch_dir"
   require_plain_path "the launch directory" "$_launch_dir"

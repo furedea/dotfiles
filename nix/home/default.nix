@@ -55,11 +55,19 @@ let
     name = "freehand";
     package = unstable.callPackage ../packages/freehand.nix { };
   };
-  # Replace llm-agents' ad-hoc signed Codex on T3's PATH with the signed release (ADR-0041).
+  # Only T3 Code launches Codex through srt: its full-access default drops Codex's own Seatbelt. The terminal
+  # codex stays the unwrapped signed release so standalone `codex exec -s read-only` keeps its own sandbox.
+  sandboxedCodex = sandboxedAgent.launcherFor {
+    name = "codex";
+    package = codexPackage;
+    unwrappedVersionQuery = true;
+    homeFallbackDir = "~/.cache/sandboxed-agent/codex";
+  };
+  # Replace llm-agents' ad-hoc signed Codex on T3's PATH with the srt-wrapped signed release (ADR-0041, ADR-0059).
   t3codeUpstream = llm-agents.packages.${system}.t3code;
   t3codePackage = t3codeUpstream.override {
     providerPackages = [
-      codexPackage
+      sandboxedCodex
     ]
     ++ lib.filter (provider: (provider.pname or "") != "codex") t3codeUpstream.providerPackages;
   };

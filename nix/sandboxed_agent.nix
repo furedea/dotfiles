@@ -1,6 +1,7 @@
-# Sandbox policy and launcher for agents that bring no sandbox of their own (pi, dsh, Freehand), shared by
-# Home Manager and nix/checks.nix. The policy comes from the pinned agent-config declaration that
-# Claude and Codex are built from, so the read-denied, writable, and reachable sets never diverge.
+# Sandbox policy and launcher for agents that run whole inside srt (pi, dsh, Freehand, and T3 Code's
+# Codex), shared by Home Manager and nix/checks.nix. The policy comes from the pinned agent-config
+# declaration that Claude and Codex are built from, so the read-denied, writable, and reachable sets
+# never diverge.
 {
   lib,
   pkgs,
@@ -63,6 +64,19 @@ let
         "~/.dsh/profiles/*/package.json"
       ];
     };
+    # Only T3 Code's Codex runs under srt; the terminal codex stays the unwrapped signed release so
+    # standalone invocations such as `codex exec -s read-only` keep their own Seatbelt sandbox.
+    codex = {
+      stateDir = "~/.codex";
+      managedPaths = [
+        "~/.codex/AGENTS.md"
+        "~/.codex/config.toml"
+        "~/.codex/hooks"
+        "~/.codex/hooks.json"
+        "~/.codex/rules"
+        "~/.codex/skills"
+      ];
+    };
     # agent-harness has no Freehand provider, so it deploys nothing under ~/.freehand to protect. Freehand's
     # own hooks (~/.freehand/config.json) run inside the same srt boundary, so rewriting them escapes nothing.
     freehand = {
@@ -115,14 +129,18 @@ let
     pkgs.jq
   ];
 
-  # unwrappedVersionQuery lets a lone `--version` run the agent without srt, from any directory. Only pi has been
-  # checked to print its version and exit before it reads a session, extension, or project file (T3 Code probes it
-  # that way from the home directory).
+  # unwrappedVersionQuery lets a lone `--version` run the agent without srt, from any directory. pi and codex have
+  # been checked to print their version and exit before reading a session, extension, or project file (T3 Code
+  # probes them that way from the home directory).
+  # homeFallbackDir lets a launcher started in the home directory run from that dedicated directory instead of
+  # refusing the launch: T3 Code starts its Codex provider probes from its home-directory working directory, and
+  # the home directory itself must never become a write root.
   launcherFor =
     {
       name,
       package,
       unwrappedVersionQuery ? false,
+      homeFallbackDir ? null,
       # srt blocks com.apple.pasteboard.1, which keeps a sandboxed agent from reading clipboard secrets with
       # pbpaste, so pi copies from its TUI by write-only OSC 52 instead; a caller's own value wins over the default.
       osc52Clipboard ? false,
@@ -135,6 +153,9 @@ let
       export SANDBOX_TOOLS_PATH=${lib.makeBinPath tools}
       export SANDBOX_LIBRARY_DIR=${../scripts/sandbox}
       export SANDBOX_VERSION_QUERY_UNWRAPPED=${if unwrappedVersionQuery then "1" else "0"}
+      ${lib.optionalString (
+        homeFallbackDir != null
+      ) "export SANDBOX_HOME_FALLBACK_DIR=${lib.escapeShellArg homeFallbackDir}\n"}
       ${lib.optionalString osc52Clipboard "export PI_CLIPBOARD_OSC52=\"\${PI_CLIPBOARD_OSC52:-1}\"\n"}
       ${builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh}
     '';
