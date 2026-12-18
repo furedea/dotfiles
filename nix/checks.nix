@@ -214,6 +214,26 @@ let
     agentConfig = inputs.agent-config;
     srtPackage = unstablePackages.sandbox-runtime;
   };
+  sandboxedCodex = sandboxedAgent.launcherFor {
+    name = "codex";
+    package = codexPackage;
+    unwrappedVersionQuery = true;
+    homeFallbackDir = "~/.cache/sandboxed-agent/codex";
+  };
+  sandboxedCodexLauncherText = sandboxedCodex.text or "";
+  pathSandboxedAgentNames = [
+    "dsh"
+    "freehand"
+    "pi"
+  ];
+  expectedCodexManagedPaths = [
+    "~/.codex/AGENTS.md"
+    "~/.codex/config.toml"
+    "~/.codex/hooks"
+    "~/.codex/hooks.json"
+    "~/.codex/rules"
+    "~/.codex/skills"
+  ];
   freehandPackage = unstablePackages.callPackage ./packages/freehand.nix { };
   sandboxedAgentNames = builtins.attrNames sandboxedAgent.agents;
   sandboxedLaunchers = builtins.filter (
@@ -553,7 +573,7 @@ let
       ];
     };
     # The fallback must name an enabled provider: T3 keeps the default selection when the
-    # fallback provider is disabled, so the disabled Codex entry could never be selected.
+    # fallback provider is disabled.
     fallbackModelSelection = {
       instanceId = "claudeAgent";
       model = "claude-sonnet-5-5";
@@ -571,8 +591,8 @@ let
     ghqCloneLayout = true;
     removeAgentCreditsOnMerge = true;
     pullRequestMergeMethod = "squash";
-    # Paired with defaultRuntimeMode above: full-access would pass dangerFullAccess to Codex.
-    providerInstances.codex.enabled = false;
+    # T3 Code launches Codex through the srt wrapper, so full-access is safe (ADR-0059).
+    providerInstances.codex.enabled = true;
   };
   t3Fixtures = {
     keybindings = pkgs.writeText "keybindings.json" (
@@ -591,7 +611,7 @@ let
     );
     serverSettings = builtins.toJSON {
       providerInstances.antigravity.driver = "antigravity";
-      # UI-enabled Codex with unmanaged keys: the merge must disable it and keep the rest.
+      # UI-enabled Codex with unmanaged keys: the merge must keep it enabled and keep the rest.
       providerInstances.codex = {
         driver = "codex";
         displayName = "Codex";
@@ -638,7 +658,7 @@ let
           codex = {
             driver = "codex";
             displayName = "Codex";
-            enabled = false;
+            enabled = true;
           };
         };
         idleCompaction = "onReturn";
@@ -680,6 +700,14 @@ in
         && (claudeEnv.GH_CONFIG_DIR or null) == ghConfigDir;
       agent-codex-env-managed-paths =
         (codexEnv.NVIM_LOG_FILE or null) == nvimLogFile && (codexEnv.GH_CONFIG_DIR or null) == ghConfigDir;
+      # T3 Code's Codex runs inside srt, which protects the files agent-harness deploys under ~/.codex.
+      codex-sandbox-denies-managed-paths =
+        let
+          policy = sandboxedAgent.policyFor "codex";
+        in
+        builtins.elem "~/.codex" policy.filesystem.allowWrite
+        && builtins.all (path: builtins.elem path policy.filesystem.denyWrite) expectedCodexManagedPaths
+        && builtins.elem "~/.local/state/agent-harness" policy.filesystem.allowWrite;
       # agy settings carry no environment, so its wrapper exports the read-only gh config dir.
       agent-antigravity-env-managed-paths = lib.hasInfix "export GH_CONFIG_DIR=${ghConfigDir}\n" antigravityWrapperText;
       # Every rendered provider with a read-deny surface keeps the App key out of agents' reach.
@@ -1382,10 +1410,20 @@ in
         "/etc/profiles/per-user/kaito/bin"
         "/run/current-system/sw/bin"
       ] t3ServicePath;
-      t3-service-path-providers = hasAll [
-        (lib.makeBinPath [ claudePackage ])
-        (lib.makeBinPath [ codexPackage ])
-      ] t3ServicePath;
+      t3-service-path-providers =
+        hasAll [
+          (lib.makeBinPath [ claudePackage ])
+          (lib.makeBinPath [ sandboxedCodex ])
+        ] t3ServicePath
+        && !(builtins.elem (lib.makeBinPath [ codexPackage ]) t3ServicePath);
+      # T3 Code's providerPackages carries the srt-wrapped Codex; the home `codex` stays the signed release.
+      t3-provider-codex-is-srt-wrapped =
+        builtins.any (package: package.outPath == sandboxedCodex.outPath) t3Package.providerPackages
+        && !(builtins.any (package: package.outPath == codexPackage.outPath) t3Package.providerPackages)
+        && homeCodex.outPath == codexPackage.outPath
+        &&
+          builtins.filter (package: (package ? text) && (package.name or "") == "codex") home.home.packages
+          == [ ];
       t3-service-path-tailscale = builtins.elem "/usr/local/bin" t3ServicePath;
       t3-service-logs-under-state =
         lib.hasPrefix "${t3ServiceState}/userdata/logs/" t3Service.StandardOutPath
@@ -1522,7 +1560,7 @@ in
           builtins.filter (
             package:
             builtins.elem (package.pname or package.name or "") (
-              sandboxedAgentNames
+              pathSandboxedAgentNames
               ++ [
                 "freehand-ai"
                 "pi-coding-agent"
@@ -1540,7 +1578,14 @@ in
           && lib.hasInfix "SANDBOX_POLICY=${builtins.unsafeDiscardStringContext "${sandboxedAgent.policyFileFor name}"}\n" text
           && lib.hasInfix (builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh) text
           && lib.hasInfix "SANDBOX_LIBRARY_DIR=${builtins.unsafeDiscardStringContext "${../scripts/sandbox}"}\n" text
-        ) sandboxedAgentNames;
+        ) pathSandboxedAgentNames
+        # T3 Code, not the user's PATH, gets the srt-wrapped Codex.
+        &&
+          builtins.filter (package: (package ? text) && (package.name or "") == "codex") home.home.packages
+          == [ ]
+        && lib.hasInfix "SANDBOX_AGENT_NAME=codex\n" sandboxedCodexLauncherText
+        && lib.hasInfix "SANDBOX_HOME_FALLBACK_DIR='~/.cache/sandboxed-agent/codex'\n" sandboxedCodexLauncherText
+        && lib.hasInfix "SANDBOX_POLICY=${builtins.unsafeDiscardStringContext "${sandboxedAgent.policyFileFor "codex"}"}\n" sandboxedCodexLauncherText;
       # SDK 2.x drops the x-api-key header Freehand's API-key sign-in needs. Pinning anthropic in the whole Python
       # set, not only in Freehand's own list, keeps any dependency that later needs it on the same 1.x.
       freehand-python-set-pins-anthropic-1 = lib.hasPrefix "1." (
@@ -1555,7 +1600,9 @@ in
         )
         && lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${freehandPackage}/bin/freehand"}\n" (
           sandboxedLauncherText "freehand"
-        );
+        )
+        && lib.hasInfix "SANDBOX_AGENT_BIN=${builtins.unsafeDiscardStringContext "${codexPackage}/bin/codex"}\n" sandboxedCodexLauncherText
+        && lib.hasInfix "SANDBOX_VERSION_QUERY_UNWRAPPED=1\n" sandboxedCodexLauncherText;
       # srt blocks com.apple.pasteboard.1, so pi cannot copy through pbpaste; write-only OSC 52 is its TUI clipboard
       # path. Only pi's launcher sets it, and a caller's own value wins over the default the launcher supplies.
       pi-launcher-copies-by-osc52 =
@@ -1700,6 +1747,7 @@ in
           DECLARED_POLICY_PI = sandboxedAgent.policyFileFor "pi";
           DECLARED_POLICY_DSH = sandboxedAgent.policyFileFor "dsh";
           DECLARED_POLICY_FREEHAND = sandboxedAgent.policyFileFor "freehand";
+          DECLARED_POLICY_CODEX = sandboxedAgent.policyFileFor "codex";
         }
         ''
           bats --filter-tags '!macos' --print-output-on-failure "$src/tests/sandbox"
@@ -1903,7 +1951,7 @@ in
           upstreamLauncher = "${t3Package.desktop}/bin/t3code-desktop";
           unwrappedLauncher = "${t3Package.unwrapped.desktop}/bin/t3code-desktop";
           appDirectory = "${t3Package.unwrapped.desktop}/libexec/t3code/apps/desktop";
-          signedCodex = lib.makeBinPath [ codexPackage ];
+          wrappedCodex = lib.makeBinPath [ sandboxedCodex ];
         }
         ''
           info() { /usr/bin/plutil -extract "$2" raw -o - "$1/Contents/Info.plist"; }
@@ -1921,7 +1969,7 @@ in
           strings "$launcher" | grep -qF "$appDirectory"
           test -n "$(wrapperPath "$upstreamLauncher")"
           test "$(wrapperPath "$launcher")" = "$(wrapperPath "$upstreamLauncher")"
-          wrapperPath "$launcher" | tr ':' '\n' | grep -qxF "$signedCodex"
+          wrapperPath "$launcher" | tr ':' '\n' | grep -qxF "$wrappedCodex"
           # llm-agents' launchers default telemetry off; the copied Electron needs the same defaults.
           strings "$launcher" | grep -qF -- "--set-default 'T3CODE_TELEMETRY_ENABLED' 'false'"
           strings "$launcher" | grep -qF -- "--set-default 'DO_NOT_TRACK' '1'"

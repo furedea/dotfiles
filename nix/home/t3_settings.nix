@@ -70,10 +70,9 @@ let
         }
       ];
     };
-    # T3 selects the fallback only when its provider is enabled, installed and authenticated,
-    # so it cannot point at Codex once Codex is disabled below. Claude stays enabled because
-    # agent-config sets disableBypassPermissionsMode, which caps it at `auto` even when a
-    # thread starts in full-access.
+    # T3 selects the fallback only when its provider is enabled, installed and authenticated.
+    # Claude stays enabled because agent-config sets disableBypassPermissionsMode, which caps it
+    # at `auto` even when a thread starts in full-access.
     fallbackModelSelection = {
       instanceId = "claudeAgent";
       model = "claude-sonnet-5-5";
@@ -84,14 +83,14 @@ let
         }
       ];
     };
-    # Pi lanes start in full-access: Pi itself runs inside the outer `srt` sandbox and its
-    # inner hooks, so unrestricted tool calls here do not escape them. Codex must not start
-    # that way, because full-access maps to its dangerFullAccess mode and drops its Seatbelt
-    # sandbox, so the two settings are paired: disabling Codex is what makes the full-access
-    # default safe. mergeObject deep-merges providerInstances, so the other keys T3 wrote
-    # for Codex (driver, displayName, usageAccess) stay as the UI left them.
+    # Pi and T3 Code's Codex lanes start in full-access: both run whole inside the outer `srt`
+    # sandbox (ADR-0056, ADR-0059), so unrestricted tool calls here do not escape it. Codex's
+    # full-access maps to its dangerFullAccess mode and disables its inner Seatbelt, which is
+    # safe because T3 Code launches the srt-wrapped launcher; the terminal codex stays the
+    # unwrapped signed release. mergeObject deep-merges providerInstances, so the other keys
+    # T3 wrote for Codex (driver, displayName, usageAccess) stay as the UI left them.
     defaultRuntimeMode = "full-access";
-    providerInstances.codex.enabled = false;
+    providerInstances.codex.enabled = true;
     snoozeLimitedThreads = true;
     autoResumeLimitedThreads = true;
     addProjectBaseDirectory = "~/ghq";

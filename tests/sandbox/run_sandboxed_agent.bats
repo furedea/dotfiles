@@ -204,6 +204,16 @@ setup() {
   assert_not_started
 }
 
+@test "a configured home fallback runs from its directory instead of refusing the home directory" {
+  local -r _fallback="$BATS_TEST_TMPDIR/codex-home"
+
+  SANDBOX_HOME_FALLBACK_DIR="$_fallback" run_launcher_in "$HOME"
+
+  [ "$status" -eq 0 ]
+  [ "$(settings '.filesystem.allowWrite | index("'"$(physical_path "$_fallback")"'") != null')" = true ]
+  [ "$(settings '.filesystem.allowWrite | index("'"$(physical_path "$HOME")"'") == null')" = true ]
+}
+
 # T3 Code probes pi with "--version" from the home directory its server was started in.
 # The stub expands its variables when it runs, not here.
 # shellcheck disable=SC2016
@@ -324,7 +334,7 @@ setup() {
 # The policy the Nix module declares, as the check passes it in; unset outside that check.
 @test "the declared policies are accepted" {
   [[ -n "${DECLARED_POLICY_PI:-}" ]] || skip "no declared policy was given"
-  for declared in "$DECLARED_POLICY_PI" "$DECLARED_POLICY_DSH" "$DECLARED_POLICY_FREEHAND"; do
+  for declared in "$DECLARED_POLICY_PI" "$DECLARED_POLICY_DSH" "$DECLARED_POLICY_FREEHAND" "$DECLARED_POLICY_CODEX"; do
     POLICY="$declared"
     rm -f "$FAKE_LOG_DIR/settings.json"
 
