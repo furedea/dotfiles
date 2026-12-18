@@ -66,7 +66,7 @@ let
       options = [
         {
           id = "thought_level";
-          value = "medium";
+          value = "high";
         }
       ];
     };
@@ -75,11 +75,11 @@ let
     # at `auto` even when a thread starts in full-access.
     fallbackModelSelection = {
       instanceId = "claudeAgent";
-      model = "claude-sonnet-5-5";
+      model = "claude-opus-5-5";
       options = [
         {
           id = "effort";
-          value = "medium";
+          value = "high";
         }
       ];
     };
