@@ -357,19 +357,31 @@ required. See
 published from then on cannot change; releases published earlier stay mutable.
 A refused request only warns.
 
-`repo configure` sets up the release App (`furedea-release`) on a repository
-whose default-branch workflows reference `secrets.RELEASE_APP_PRIVATE_KEY`; other
-repositories are skipped. Because only the default branch is read, merge the workflow
-that reads the secret first, then run `repo configure`. It sets the Actions variable
-`RELEASE_APP_CLIENT_ID` and registers the private key from the 1Password item
-`Release app private key` as the Actions secret `RELEASE_APP_PRIVATE_KEY` (on stdin
-only). The key may be stored as a field or as a 1Password Document; a file attached to
-another kind of item is not read. When the key cannot be read, it warns with the cause
-(1Password missing, item not found or unreadable, or no readable PEM key in the item) and continues.
-`furedea-release` is installed on all of the owner's repositories, so nothing per
-repository is needed. After rotating the key in 1Password, register it again on every
-owned repository that releases with `repo release-app register`, which applies the same
-default-branch rule. The agents' token App and its key are never used here.
+`repo configure` checks each CI App independently. Merge the workflow into the
+default branch first. For each private key referenced by a workflow, the command
+sets both the client ID variable and the private key secret in GitHub Actions.
+It skips Apps without a matching reference. Both Apps are already installed on
+all of the owner's repositories.
+
+| GitHub App           | Actions variable           | Actions secret               | 1Password item               |
+| -------------------- | -------------------------- | ---------------------------- | ---------------------------- |
+| `furedea-release`    | `RELEASE_APP_CLIENT_ID`    | `RELEASE_APP_PRIVATE_KEY`    | `Release app private key`    |
+| `furedea-auto-merge` | `AUTO_MERGE_APP_CLIENT_ID` | `AUTO_MERGE_APP_PRIVATE_KEY` | `Auto merge app private key` |
+
+Both `secrets.RELEASE_APP_PRIVATE_KEY` and `secrets['AUTO_MERGE_APP_PRIVATE_KEY']`
+illustrate supported reference styles for either App. Comments are ignored.
+Store the PEM in a field or as a 1Password Document. Attachments to other
+item types are unsupported. If 1Password is missing or an item has no readable
+PEM key, `configure` warns and continues. Keys go to `gh secret set` on stdin
+only. The agents' local token App and its key are never used.
+
+After rotating a key in 1Password, update the corresponding Actions secret
+on every owned, non-archived, non-fork repository with a matching default-branch
+workflow. Omit the App name to update both keys. This leaves client IDs unchanged.
+
+```sh
+repo app register [release|auto-merge]
+```
 
 A name without an owner defaults to the authenticated GitHub user. Run
 `repo --help` or `repo -h` for the command overview. The commands are covered
