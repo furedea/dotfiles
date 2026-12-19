@@ -100,7 +100,7 @@ def usage(command: str = "") -> int:
     if command in {"configure", "app"}:
         print("Only default-branch references count, so merge the workflow first.", file=sys.stderr)
         for app in ci_app.APPS.values():
-            print(f"  furedea-{app.kind}: {app.secret} from 1Password item {app.item_title!r}", file=sys.stderr)
+            print(f"  furedea-{app.kind}: {app.key_entry} from 1Password item {app.item_title!r}", file=sys.stderr)
         print("Both Apps are installed on all of the owner's repositories.", file=sys.stderr)
     return 1
 

@@ -19,27 +19,27 @@ PEM_PRIVATE_KEY = re.compile(
 
 @dataclass(frozen=True, slots=True)
 class App:
-    """The public identity and credential locations of a CI App."""
+    """Public identifiers and entry names only. Private key values never belong on the App."""
 
     kind: str
     client_id: str
-    variable: str
-    secret: str
+    client_id_variable: str
+    key_entry: str
     item_title: str
 
 
 RELEASE = App(
     kind="release",
     client_id="Iv23li3IPOcxMB0DwJqh",
-    variable="RELEASE_APP_CLIENT_ID",
-    secret="RELEASE_APP_PRIVATE_KEY",
+    client_id_variable="RELEASE_APP_CLIENT_ID",
+    key_entry="RELEASE_APP_PRIVATE_KEY",
     item_title="Release app private key",
 )
 AUTO_MERGE = App(
     kind="auto-merge",
     client_id="Iv23liCOUI4dQ1BsJ29D",
-    variable="AUTO_MERGE_APP_CLIENT_ID",
-    secret="AUTO_MERGE_APP_PRIVATE_KEY",
+    client_id_variable="AUTO_MERGE_APP_CLIENT_ID",
+    key_entry="AUTO_MERGE_APP_PRIVATE_KEY",
     item_title="Auto merge app private key",
 )
 APPS = {app.kind: app for app in (RELEASE, AUTO_MERGE)}
@@ -150,14 +150,14 @@ def parse_item(raw_item: str) -> dict:
 
 def set_client_id(repository: str, app: App) -> None:
     """Register the public client ID as the repository's Actions variable."""
-    command = ["gh", "variable", "set", app.variable, "--repo", repository, "--body", app.client_id]
+    command = ["gh", "variable", "set", app.client_id_variable, "--repo", repository, "--body", app.client_id]
     subprocess.run(command, stdout=subprocess.DEVNULL, check=True)
 
 
 def set_key(repository: str, app: App, key: str) -> None:
     """Register the private key as the repository's Actions secret, passing it on stdin only."""
     subprocess.run(
-        ["gh", "secret", "set", app.secret, "--repo", repository],
+        ["gh", "secret", "set", app.key_entry, "--repo", repository],
         input=key,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -171,17 +171,17 @@ def configure(repository: str) -> None:
     secrets = workflow_secrets(repository)
     failed: list[str] = []
     for app in APPS.values():
-        if app.secret not in secrets:
+        if app.key_entry not in secrets:
             print(
                 f"Skipped {app.kind} App setup on {repository}: no workflow on the default branch references "
-                f"{app.secret}; merge the workflow that reads it into the default branch first, then rerun"
+                f"{app.key_entry}; merge the workflow that reads it into the default branch first, then rerun"
             )
             continue
-        entry = app.variable
+        entry = app.client_id_variable
         try:
             set_client_id(repository, app)
-            print(f"Registered {app.variable} on {repository}")
-            entry = app.secret
+            print(f"Registered {app.client_id_variable} on {repository}")
+            entry = app.key_entry
             register_stored_key(repository, app)
         except subprocess.CalledProcessError:
             failed.append(entry)
@@ -195,12 +195,12 @@ def register_stored_key(repository: str, app: App) -> None:
         key = stored_key(app)
     except KeyUnavailableError as error:
         print(
-            f"warning: {error}; store the key there and run `repo app register {app.kind}` to register {app.secret}",
+            f"warning: {error}; run `repo app register {app.kind}` after storing the key for {app.key_entry}",
             file=sys.stderr,
         )
         return
     set_key(repository, app, key)
-    print(f"Registered {app.secret} on {repository}")
+    print(f"Registered {app.key_entry} on {repository}")
 
 
 def owned_repositories() -> list[str]:
@@ -225,7 +225,7 @@ def register_on(repository: str, app: App, keys: dict[App, str | None]) -> str:
     try:
         set_key(repository, app, key)
     except subprocess.CalledProcessError:
-        print(f"Failed to register {app.secret} on {repository}", file=sys.stderr)
+        print(f"Failed to register {app.key_entry} on {repository}", file=sys.stderr)
         return "failed"
     return "registered"
 
@@ -237,7 +237,7 @@ def register_repository(repository: str, apps: list[App], keys: dict[App, str | 
     except WorkflowReadError as error:
         print(error, file=sys.stderr)
         return dict.fromkeys(apps, "failed")
-    return {app: register_on(repository, app, keys) if app.secret in secrets else "skipped" for app in apps}
+    return {app: register_on(repository, app, keys) if app.key_entry in secrets else "skipped" for app in apps}
 
 
 def register_everywhere(apps: list[App]) -> int:
