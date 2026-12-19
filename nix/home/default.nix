@@ -1170,17 +1170,28 @@ in
         app_login = "furedea-agent[bot]";
         github_api_url = "https://api.github.com";
         git_remote_template = "https://github.com/{repository}.git";
-        step_up.mint_command = [
-          "${mintGithubAppToken}"
-          "--format"
-          "raw"
-          "--repository"
-          "{name}"
-          (toString githubGatewayToken.appId)
-          githubGatewayToken.privateKeyPath
-          "{token_dir}"
-        ]
-        ++ githubGatewayStepUpPermissions;
+        step_up = {
+          mode = "inline";
+          mint_command = [
+            "${mintGithubAppToken}"
+            "--format"
+            "raw"
+            "--repository"
+            "{name}"
+            (toString githubGatewayToken.appId)
+            githubGatewayToken.privateKeyPath
+            "{token_dir}"
+          ]
+          ++ githubGatewayStepUpPermissions;
+        };
+        auto_merge = {
+          allow = [
+            "docs"
+            "test"
+            "refactor"
+            "renovate"
+          ];
+        };
       };
     };
     # Packages unpack into the shared virtual store outside the project, where the agent sandbox

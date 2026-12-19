@@ -851,19 +851,30 @@ in
                   app_login = "furedea-agent[bot]";
                   github_api_url = "https://api.github.com";
                   git_remote_template = "https://github.com/{repository}.git";
-                  step_up.mint_command = [
-                    (builtins.head (gatewayStepUpMintCommand host))
-                    "--format"
-                    "raw"
-                    "--repository"
-                    "{name}"
-                    "5354507"
-                    "${host.home.homeDirectory}/.ssh/github_app.pem"
-                    "{token_dir}"
-                    "contents=write"
-                    "workflows=write"
-                    "metadata=read"
-                  ];
+                  step_up = {
+                    mode = "inline";
+                    mint_command = [
+                      (builtins.head (gatewayStepUpMintCommand host))
+                      "--format"
+                      "raw"
+                      "--repository"
+                      "{name}"
+                      "5354507"
+                      "${host.home.homeDirectory}/.ssh/github_app.pem"
+                      "{token_dir}"
+                      "contents=write"
+                      "workflows=write"
+                      "metadata=read"
+                    ];
+                  };
+                  auto_merge = {
+                    allow = [
+                      "docs"
+                      "test"
+                      "refactor"
+                      "renovate"
+                    ];
+                  };
                 };
               }
           )

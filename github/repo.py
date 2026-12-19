@@ -145,7 +145,7 @@ def expand_language(options: list[str]) -> list[str]:
         language = value if separator else next(remaining, "")
     if language is None:
         return options
-    if any(argument.split("=", 1)[0] in TEMPLATE_OPTIONS for argument in options):
+    if any(argument.split("=", 1)[0] in TEMPLATE_OPTIONS for argument in expanded):
         raise ValueError("repo create: --lang and --template/-p are mutually exclusive")
     if language not in LANGUAGE_TEMPLATES:
         raise ValueError(f"repo create: unsupported language {language!r}; supported: {', '.join(LANGUAGE_TEMPLATES)}")
