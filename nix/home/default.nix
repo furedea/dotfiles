@@ -39,6 +39,7 @@ let
     inherit lib pkgs;
     agentConfig = agent-config;
     srtPackage = unstable.sandbox-runtime;
+    pythonPackage = unstable.python315;
   };
   piCommandCode = import ../pi_command_code.nix { inherit lib pkgs; };
   sandboxedPi = sandboxedAgent.launcherFor {
@@ -62,6 +63,8 @@ let
     package = codexPackage;
     unwrappedVersionQuery = true;
     homeFallbackDir = "~/.cache/sandboxed-agent/codex";
+    appServerFilter = sandboxedAgent.codexAppServerFilter;
+    deniedTools = sandboxedAgent.codexDeniedTools;
   };
   # Replace llm-agents' ad-hoc signed Codex on T3's PATH with the srt-wrapped signed release (ADR-0041, ADR-0059).
   t3codeUpstream = llm-agents.packages.${system}.t3code;

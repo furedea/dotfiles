@@ -49,6 +49,9 @@ sandbox, while terminal Codex invocations depend on that sandbox.
     T3 Code starts in a project worktree use that worktree as the launch directory, as pi does.
 - `nix/home/t3_settings.nix` sets `providerInstances.codex.enabled = true`; T3 Code's full-access
     default remains safe because Codex's process now runs inside the outer srt policy.
+- T3 Code rewrites Codex's MCP tool filtering in its app-server requests, so the launcher also
+    filters those requests to enforce agent-config's denied T3 tools
+    ([ADR-0060](0060_filter_t3_codex_mcp_tool_denials_in_the_app_server_proxy.md)).
 - `nix/checks.nix` and `tests/sandbox/run_sandboxed_agent.bats` check that T3 Code's provider path
     carries the srt-wrapped Codex (not the raw binary), that the home `codex` stays the unwrapped
     release, that Codex's profile denies writes to the managed `~/.codex` paths, and that the home

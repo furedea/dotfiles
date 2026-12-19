@@ -213,14 +213,21 @@ let
     inherit lib pkgs;
     agentConfig = inputs.agent-config;
     srtPackage = unstablePackages.sandbox-runtime;
+    pythonPackage = unstablePackages.python315;
   };
   sandboxedCodex = sandboxedAgent.launcherFor {
     name = "codex";
     package = codexPackage;
     unwrappedVersionQuery = true;
     homeFallbackDir = "~/.cache/sandboxed-agent/codex";
+    appServerFilter = sandboxedAgent.codexAppServerFilter;
+    deniedTools = sandboxedAgent.codexDeniedTools;
   };
   sandboxedCodexLauncherText = sandboxedCodex.text or "";
+  t3ToolsPolicy = builtins.fromJSON (builtins.readFile "${inputs.agent-config}/agents/t3_tools.json");
+  t3DeniedTools = lib.unique (
+    (lib.concatLists (builtins.attrValues t3ToolsPolicy.denied)) ++ [ "tool_call" ]
+  );
   pathSandboxedAgentNames = [
     "dsh"
     "freehand"
@@ -1584,6 +1591,17 @@ in
           builtins.filter (package: (package ? text) && (package.name or "") == "codex") home.home.packages
           == [ ]
         && lib.hasInfix "SANDBOX_AGENT_NAME=codex\n" sandboxedCodexLauncherText
+        && lib.hasInfix "SANDBOX_APP_SERVER_FILTER=${builtins.unsafeDiscardStringContext "${sandboxedAgent.codexAppServerFilter}"}\n" sandboxedCodexLauncherText
+        && lib.hasInfix "SANDBOX_CODEX_DENIED_TOOLS=${lib.escapeShellArg (builtins.toJSON t3DeniedTools)}\n" sandboxedCodexLauncherText
+        && lib.all (tool: lib.hasInfix tool sandboxedCodexLauncherText) (
+          lib.concatLists (builtins.attrValues t3ToolsPolicy.denied)
+        )
+        && lib.hasInfix "SANDBOX_CODEX_DENIED_TOOLS" sandboxedCodexLauncherText
+        && !(lib.hasInfix "SANDBOX_CODEX_DENIED_TOOLS" (sandboxedLauncherText "pi"))
+        && !(lib.hasInfix "SANDBOX_CODEX_DENIED_TOOLS" (sandboxedLauncherText "dsh"))
+        && !(lib.hasInfix "SANDBOX_CODEX_DENIED_TOOLS" (sandboxedLauncherText "freehand"))
+        && homeCodex.outPath == codexPackage.outPath
+        && !(homeCodex ? text)
         && lib.hasInfix "SANDBOX_HOME_FALLBACK_DIR='~/.cache/sandboxed-agent/codex'\n" sandboxedCodexLauncherText
         && lib.hasInfix "SANDBOX_POLICY=${builtins.unsafeDiscardStringContext "${sandboxedAgent.policyFileFor "codex"}"}\n" sandboxedCodexLauncherText;
       # SDK 2.x drops the x-api-key header Freehand's API-key sign-in needs. Pinning anthropic in the whole Python
