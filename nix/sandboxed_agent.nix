@@ -7,6 +7,7 @@
   pkgs,
   agentConfig,
   srtPackage,
+  pythonPackage,
 }:
 let
   claudeSandbox =
@@ -137,7 +138,7 @@ let
     (lib.concatLists (builtins.attrValues t3ToolsPolicy.denied)) ++ [ "tool_call" ]
   );
   codexAppServerFilter = pkgs.writeShellScript "codex-app-server-filter" ''
-    exec ${lib.getExe pkgs.python3} ${../scripts/codex/filter_app_server.py} "$@"
+    exec ${lib.getExe pythonPackage} ${../scripts/codex/filter_app_server.py} "$@"
   '';
 
   # unwrappedVersionQuery lets a lone `--version` run the agent without srt, from any directory. pi and codex have

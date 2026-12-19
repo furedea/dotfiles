@@ -213,6 +213,7 @@ let
     inherit lib pkgs;
     agentConfig = inputs.agent-config;
     srtPackage = unstablePackages.sandbox-runtime;
+    pythonPackage = unstablePackages.python315;
   };
   sandboxedCodex = sandboxedAgent.launcherFor {
     name = "codex";

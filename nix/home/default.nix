@@ -39,6 +39,7 @@ let
     inherit lib pkgs;
     agentConfig = agent-config;
     srtPackage = unstable.sandbox-runtime;
+    pythonPackage = unstable.python315;
   };
   piCommandCode = import ../pi_command_code.nix { inherit lib pkgs; };
   sandboxedPi = sandboxedAgent.launcherFor {
