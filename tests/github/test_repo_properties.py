@@ -16,6 +16,12 @@ review_token = repo.review_token
 ci_app = repo.ci_app
 
 APP_SECRETS = ("RELEASE_APP_PRIVATE_KEY", "AUTO_MERGE_APP_PRIVATE_KEY")
+SECRET_FORMS = (
+    "secrets.{}",
+    "secrets['{}']",
+    'secrets["{}"]',
+    "secrets[ '{}' ]",
+)
 CREATE_OPTION_POOL = [
     "--template",
     "--template=owner/t",
@@ -62,17 +68,6 @@ UNSAFE_TOKEN_CHARS = [
     "}",
 ]
 EXCLUDED_REPOSITORIES = set(json.loads((REPO_ROOT / "github/review_exclusions.json").read_text()))
-
-
-def secret_reference(form: str, secret: str) -> str:
-    """Build one spelling of the Actions expression that reads an App key."""
-    if form == "dot":
-        return f"secrets.{secret}"
-    if form == "single":
-        return f"secrets['{secret}']"
-    if form == "spaced":
-        return f"secrets[ '{secret}' ]"
-    return f'secrets["{secret}"]'
 
 
 # ============================================================
@@ -302,24 +297,24 @@ def test_quoted_hashes_and_case_do_not_hide_secret_references(line: str) -> None
 
 @given(data=st.data(), secret=st.sampled_from(APP_SECRETS))
 def test_detects_only_the_referenced_app_in_a_code_line(data: st.DataObject, secret: str) -> None:
-    form = data.draw(st.sampled_from(["dot", "single", "double", "spaced"]))
+    form = data.draw(st.sampled_from(SECRET_FORMS))
     prefix = data.draw(st.sampled_from(["job: ${{ ", "x: ", "(", " ", ""]))
     suffix = data.draw(st.sampled_from(["", " }}", ")", ",", " # token"]))
     noise = st.lists(st.text(alphabet="abcXYZ019: ", max_size=16), max_size=3)
-    workflow = "\n".join([*data.draw(noise), f"{prefix}{secret_reference(form, secret)}{suffix}", *data.draw(noise)])
+    workflow = "\n".join([*data.draw(noise), f"{prefix}{form.format(secret)}{suffix}", *data.draw(noise)])
     assert ci_app.referenced_secrets(workflow) == {secret}
 
 
 @given(
     secret=st.sampled_from(APP_SECRETS),
     marker=st.sampled_from(["#", "  #", "\t#", "name: CI #"]),
-    form=st.sampled_from(["dot", "single", "double", "spaced"]),
+    form=st.sampled_from(SECRET_FORMS),
     other=st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", min_size=1, max_size=20),
 )
-@example(secret="RELEASE_APP_PRIVATE_KEY", marker="name: CI #", form="dot", other="0")
+@example(secret="RELEASE_APP_PRIVATE_KEY", marker="name: CI #", form="secrets.{}", other="0")
 def test_ignores_comments_plain_mentions_and_other_secrets(secret: str, marker: str, form: str, other: str) -> None:
     lines = [
-        f"{marker} {secret_reference(form, secret)}",
+        f"{marker} {form.format(secret)}",
         f"key: {secret}",
         f"secrets.{other}",
         f"secrets.{secret}S",

@@ -28,6 +28,15 @@ from tests.runtime import CliRunner, StubWriter
 
 pytestmark = pytest.mark.stateful
 
+RELEASE_WRITES = [
+    ("furedea/alpha", "RELEASE_APP_PRIVATE_KEY", KEY),
+    ("furedea/gamma", "RELEASE_APP_PRIVATE_KEY", KEY),
+]
+AUTO_MERGE_WRITES = [
+    ("furedea/beta", "AUTO_MERGE_APP_PRIVATE_KEY", AUTO_MERGE_KEY),
+    ("furedea/gamma", "AUTO_MERGE_APP_PRIVATE_KEY", AUTO_MERGE_KEY),
+]
+
 
 def test_register_includes_owned_repositories_excluded_only_from_review_tokens(
     run_cli: CliRunner, apps: Path, executable: StubWriter
@@ -113,9 +122,22 @@ def test_usage_lists_the_app_command(run_cli: CliRunner, apps: Path) -> None:
     assert not calls(apps)
 
 
-@pytest.mark.parametrize("kinds", [(), ("release",), ("auto-merge",)])
+@pytest.mark.parametrize(
+    ("kinds", "expected_items", "expected_writes"),
+    [
+        ((), [RELEASE_ITEM, AUTO_MERGE_ITEM], RELEASE_WRITES + AUTO_MERGE_WRITES),
+        (("release",), [RELEASE_ITEM], RELEASE_WRITES),
+        (("auto-merge",), [AUTO_MERGE_ITEM], AUTO_MERGE_WRITES),
+    ],
+    ids=["both", "release", "auto-merge"],
+)
 def test_register_limits_both_item_reads_and_writes_to_selected_apps_and_their_workflows(
-    run_cli: CliRunner, apps: Path, executable: StubWriter, kinds: tuple[str, ...]
+    run_cli: CliRunner,
+    apps: Path,
+    executable: StubWriter,
+    kinds: tuple[str, ...],
+    expected_items: list[str],
+    expected_writes: list[tuple[str, str, str]],
 ) -> None:
     with_workflow(apps, "alpha", RELEASING_WORKFLOW)
     with_workflow(apps, "beta", AUTO_MERGE_WORKFLOW)
@@ -125,16 +147,6 @@ def test_register_limits_both_item_reads_and_writes_to_selected_apps_and_their_w
     with_stored_document(apps, executable, AUTO_MERGE_KEY, AUTO_MERGE_ITEM)
     result = register(run_cli, *kinds)
     assert result.returncode == 0, result.stderr
-    expected_items = []
-    expected_writes = []
-    if not kinds or "release" in kinds:
-        expected_items.append(RELEASE_ITEM)
-        expected_writes.extend((repo, "RELEASE_APP_PRIVATE_KEY", KEY) for repo in ("furedea/alpha", "furedea/gamma"))
-    if not kinds or "auto-merge" in kinds:
-        expected_items.append(AUTO_MERGE_ITEM)
-        expected_writes.extend(
-            (repo, "AUTO_MERGE_APP_PRIVATE_KEY", AUTO_MERGE_KEY) for repo in ("furedea/beta", "furedea/gamma")
-        )
     items = [row["args"][2] for row in calls(apps, "op") if row["args"][:2] == ["item", "get"]]
     assert sorted(items) == sorted(expected_items)
     writes = [(row["args"][-1], row["args"][2], row["stdin"]) for row in gh_calls(apps, "secret", "set")]

@@ -10,7 +10,10 @@ from urllib.parse import quote
 review_token = sys.modules["review_token"]  # repo.py loads it first under -I
 
 DOCUMENT_CATEGORY = "DOCUMENT"
+OWNED_REPOSITORIES_ENDPOINT = "user/repos?affiliation=owner&per_page=100"
 WORKFLOWS_DIRECTORY = ".github/workflows"
+WORKFLOW_SUFFIXES = (".yml", ".yaml")
+WORKFLOWS_NOT_FOUND = "HTTP 404"
 QUOTED_OR_COMMENT = re.compile(r"""(?<!\w)(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')|(?P<comment>(?<!\S)#)""")
 SECRET_REFERENCE = re.compile(r"""(?<![\w.-])(?ai:secrets)(?:\.([\w-]+)|\[\s*(['"])([\w-]+)\2\s*\])""")
 PEM_PRIVATE_KEY = re.compile(
@@ -59,13 +62,13 @@ def workflow_files(repository: str) -> list[str]:
         check=False,
     )
     if listing.returncode != 0:
-        if "HTTP 404" in listing.stderr:
+        if WORKFLOWS_NOT_FOUND in listing.stderr:
             return []
         raise subprocess.CalledProcessError(listing.returncode, listing.args, stderr=listing.stderr)
     return [
         entry["name"]
         for entry in json.loads(listing.stdout)
-        if entry["type"] == "file" and entry["name"].endswith((".yml", ".yaml"))
+        if entry["type"] == "file" and entry["name"].endswith(WORKFLOW_SUFFIXES)
     ]
 
 
@@ -163,7 +166,7 @@ def parse_item(raw_item: str) -> dict:
 
 
 def set_client_id(repository: str, app: App) -> None:
-    """Register the public client ID as the repository's Actions variable."""
+    """Store the public identifier even when the private key is not available yet."""
     command = ["gh", "variable", "set", app.client_id_variable, "--repo", repository, "--body", app.client_id]
     subprocess.run(command, stdout=subprocess.DEVNULL, check=True)
 
@@ -204,7 +207,7 @@ def configure(repository: str) -> None:
 
 
 def register_stored_key(repository: str, app: App) -> None:
-    """Register the stored key, or warn with the cause when it cannot be read."""
+    """Let setup finish when the key is missing so the owner can register it separately."""
     try:
         key = stored_key(app)
     except KeyUnavailableError as error:
@@ -219,9 +222,7 @@ def register_stored_key(repository: str, app: App) -> None:
 
 def owned_repositories() -> list[str]:
     """List active owned sources across all pages, independently of review-token exclusions."""
-    pages = json.loads(
-        review_token.output("gh", "api", "user/repos?affiliation=owner&per_page=100", "--paginate", "--slurp")
-    )
+    pages = json.loads(review_token.output("gh", "api", OWNED_REPOSITORIES_ENDPOINT, "--paginate", "--slurp"))
     return [repo["full_name"] for page in pages for repo in page if not repo["archived"] and not repo["fork"]]
 
 
@@ -261,6 +262,11 @@ def register_everywhere(apps: list[App]) -> int:
     for repository in owned_repositories():
         for app, outcome in register_repository(repository, apps, keys).items():
             counts[app][outcome] += 1
+    return report_registrations(counts)
+
+
+def report_registrations(counts: dict[App, dict[str, int]]) -> int:
+    """Summarize each App and fail the command if any registration failed."""
     for app, summary in counts.items():
         print(f"[summary {app.kind}] " + " ".join(f"{name}={count}" for name, count in summary.items()))
     return int(any(summary["failed"] for summary in counts.values()))
