@@ -285,6 +285,21 @@ def test_review_token_targets_keep_every_non_excluded_name_under_the_owner(owner
 # ============================================================
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        'env: {LABEL: "build #1", APP_KEY: "${{ secrets.RELEASE_APP_PRIVATE_KEY }}"}',
+        'run: echo "a #b ${{ secrets.RELEASE_APP_PRIVATE_KEY }}"',
+        "env: {LABEL: 'it''s #1', APP_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}}",
+        r'run: echo "build \"test\" #1 ${{ secrets.RELEASE_APP_PRIVATE_KEY }}"',
+        "key: ${{ secrets.release_app_private_key }}",
+        "key: ${{ Secrets['Release_App_Private_Key'] }}",
+    ],
+)
+def test_quoted_hashes_and_case_do_not_hide_secret_references(line: str) -> None:
+    assert ci_app.referenced_secrets(line + " # secrets.AUTO_MERGE_APP_PRIVATE_KEY") == {"RELEASE_APP_PRIVATE_KEY"}
+
+
 @given(data=st.data(), secret=st.sampled_from(APP_SECRETS))
 def test_detects_only_the_referenced_app_in_a_code_line(data: st.DataObject, secret: str) -> None:
     form = data.draw(st.sampled_from(["dot", "single", "double", "spaced"]))

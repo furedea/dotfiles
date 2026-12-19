@@ -11,7 +11,8 @@ review_token = sys.modules["review_token"]  # repo.py loads it first under -I
 
 DOCUMENT_CATEGORY = "DOCUMENT"
 WORKFLOWS_DIRECTORY = ".github/workflows"
-SECRET_REFERENCE = re.compile(r"""(?<![\w.-])secrets(?:\.([\w-]+)|\[\s*(['"])([\w-]+)\2\s*\])""")
+QUOTED_OR_COMMENT = re.compile(r"""(?<!\w)(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')|(?P<comment>(?<!\S)#)""")
+SECRET_REFERENCE = re.compile(r"""(?<![\w.-])(?ai:secrets)(?:\.([\w-]+)|\[\s*(['"])([\w-]+)\2\s*\])""")
 PEM_PRIVATE_KEY = re.compile(
     r"-----BEGIN ((?:RSA )?PRIVATE KEY)-----\r?\n(?:[A-Za-z0-9+/]+={0,2}\r?\n)+-----END \1-----"
 )
@@ -82,8 +83,21 @@ def workflow_secrets(repository: str) -> set[str]:
 
 def referenced_secrets(workflow: str) -> set[str]:
     """Read dot and bracket secrets references before any trailing comment."""
-    code = (re.split(r"(?:^|\s)#", line, maxsplit=1)[0] for line in workflow.splitlines())
-    return {dot or bracket for line in code for dot, _, bracket in SECRET_REFERENCE.findall(line)}
+    code = (without_comment(line) for line in workflow.splitlines())
+    return {
+        (dot or bracket).upper()
+        for line in code
+        for dot, _, bracket in SECRET_REFERENCE.findall(line)
+        if (dot or bracket).isascii()
+    }
+
+
+def without_comment(line: str) -> str:
+    """Skip over quoted text when finding a comment, preserving expressions inside quotes."""
+    for match in QUOTED_OR_COMMENT.finditer(line):
+        if match["comment"]:
+            return line[: match.start()]
+    return line
 
 
 def raw_content(repository: str, workflow: str) -> list[str]:
