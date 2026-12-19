@@ -13,9 +13,9 @@ from tests.runtime import REPO_ROOT, load_script_module
 
 repo = load_script_module("github/repo.py", "repo")
 review_token = repo.review_token
-release_app = repo.release_app
+ci_app = repo.ci_app
 
-SECRET_NAME = "RELEASE_APP_PRIVATE_KEY"
+APP_SECRETS = ("RELEASE_APP_PRIVATE_KEY", "AUTO_MERGE_APP_PRIVATE_KEY")
 CREATE_OPTION_POOL = [
     "--template",
     "--template=owner/t",
@@ -64,15 +64,15 @@ UNSAFE_TOKEN_CHARS = [
 EXCLUDED_REPOSITORIES = set(json.loads((REPO_ROOT / "github/review_exclusions.json").read_text()))
 
 
-def secret_reference(form: str) -> str:
-    """Build one spelling of the Actions expression that reads the release key."""
+def secret_reference(form: str, secret: str) -> str:
+    """Build one spelling of the Actions expression that reads an App key."""
     if form == "dot":
-        return f"secrets.{SECRET_NAME}"
+        return f"secrets.{secret}"
     if form == "single":
-        return f"secrets['{SECRET_NAME}']"
+        return f"secrets['{secret}']"
     if form == "spaced":
-        return f"secrets[ '{SECRET_NAME}' ]"
-    return f'secrets["{SECRET_NAME}"]'
+        return f"secrets[ '{secret}' ]"
+    return f'secrets["{secret}"]'
 
 
 # ============================================================
@@ -281,39 +281,41 @@ def test_review_token_targets_keep_every_non_excluded_name_under_the_owner(owner
 
 
 # ============================================================
-# Release App
+# CI Apps
 # ============================================================
 
 
-@given(data=st.data())
-def test_references_key_detects_a_secret_expression_in_a_code_line(data: st.DataObject) -> None:
+@given(data=st.data(), secret=st.sampled_from(APP_SECRETS))
+def test_detects_only_the_referenced_app_in_a_code_line(data: st.DataObject, secret: str) -> None:
     form = data.draw(st.sampled_from(["dot", "single", "double", "spaced"]))
     prefix = data.draw(st.sampled_from(["job: ${{ ", "x: ", "(", " ", ""]))
     suffix = data.draw(st.sampled_from(["", " }}", ")", ",", " # token"]))
     noise = st.lists(st.text(alphabet="abcXYZ019: ", max_size=16), max_size=3)
-    workflow = "\n".join([*data.draw(noise), f"{prefix}{secret_reference(form)}{suffix}", *data.draw(noise)])
-    assert release_app.references_key(workflow) is True
+    workflow = "\n".join([*data.draw(noise), f"{prefix}{secret_reference(form, secret)}{suffix}", *data.draw(noise)])
+    assert ci_app.referenced_secrets(workflow) == {secret}
 
 
-@given(data=st.data())
-def test_references_key_ignores_comments_plain_mentions_and_other_secrets(data: st.DataObject) -> None:
-    mode = data.draw(st.sampled_from(["comment", "plain", "other-secret", "near-miss"]))
-    if mode == "comment":
-        marker = data.draw(st.sampled_from(["#", "  #", "\t#"]))
-        lines = [f"{marker} {secret_reference('dot')}"] * data.draw(st.integers(min_value=1, max_value=3))
-    elif mode == "plain":
-        lines = [f"release: {SECRET_NAME}"]
-    elif mode == "other-secret":
-        other = data.draw(
-            st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", min_size=1, max_size=20).filter(
-                lambda value: value != SECRET_NAME
-            )
-        )
-        lines = [f"secrets.{other}"]
-    else:
-        near_miss = data.draw(st.sampled_from([SECRET_NAME + "S", SECRET_NAME + "_OLD", SECRET_NAME[:-1]]))
-        lines = [f"secrets.{near_miss}"]
-    assert release_app.references_key("\n".join(lines)) is False
+@given(
+    secret=st.sampled_from(APP_SECRETS),
+    marker=st.sampled_from(["#", "  #", "\t#", "name: CI #"]),
+    form=st.sampled_from(["dot", "single", "double", "spaced"]),
+    other=st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", min_size=1, max_size=20),
+)
+@example(secret="RELEASE_APP_PRIVATE_KEY", marker="name: CI #", form="dot", other="0")
+def test_ignores_comments_plain_mentions_and_other_secrets(secret: str, marker: str, form: str, other: str) -> None:
+    lines = [
+        f"{marker} {secret_reference(form, secret)}",
+        f"key: {secret}",
+        f"secrets.{other}",
+        f"secrets.{secret}S",
+        f"secrets.{secret}_OLD",
+        f"secrets.{secret}-old",
+        f"secrets.{secret[:-1]}",
+        f"secrets['{secret}-old']",
+        f"secrets['{secret}'",
+        f"inputs.secrets.{secret}",
+    ]
+    assert ci_app.referenced_secrets("\n".join(lines)).isdisjoint(APP_SECRETS)
 
 
 @given(
@@ -324,7 +326,7 @@ def test_references_key_ignores_comments_plain_mentions_and_other_secrets(data: 
     )
 )
 def test_parse_item_round_trips_a_json_object(item: dict[str, object]) -> None:
-    assert release_app.parse_item(json.dumps(item)) == item
+    assert ci_app.parse_item(json.dumps(item)) == item
 
 
 @given(
@@ -335,7 +337,7 @@ def test_parse_item_round_trips_a_json_object(item: dict[str, object]) -> None:
     )
 )
 def test_parse_item_yields_no_fields_for_non_objects_and_invalid_json(raw: str) -> None:
-    assert release_app.parse_item(raw) == {}
+    assert ci_app.parse_item(raw) == {}
 
 
 @given(
@@ -344,7 +346,7 @@ def test_parse_item_yields_no_fields_for_non_objects_and_invalid_json(raw: str) 
     repository=st.text(alphabet="abcXYZ019-_", min_size=1, max_size=16),
 )
 def test_raw_content_quotes_the_workflow_file_name(workflow: str, owner: str, repository: str) -> None:
-    endpoint, flag, accept = release_app.raw_content(f"{owner}/{repository}", workflow)
+    endpoint, flag, accept = ci_app.raw_content(f"{owner}/{repository}", workflow)
     prefix = f"repos/{owner}/{repository}/contents/.github/workflows/"
     assert endpoint.startswith(prefix)
     assert unquote(endpoint[len(prefix) :]) == workflow

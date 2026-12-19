@@ -26,7 +26,7 @@ def load_sibling(name: str) -> ModuleType:
 
 
 review_token = load_sibling("review_token")
-release_app = load_sibling("release_app")
+ci_app = load_sibling("ci_app")
 LANGUAGE_TEMPLATES = {
     "python": "furedea/template-python",
     "typescript": "furedea/template-typescript",
@@ -59,11 +59,11 @@ def usage(command: str = "") -> int:
         "configure": "repo configure <name-or-owner/name>",
         "sync": "repo sync [--dry-run]",
         "review-token": "repo review-token rotate [claude|codex]",
-        "release-app": "repo release-app register",
+        "app": "repo app register [release|auto-merge]",
     }
     print(f"Usage: {descriptions.get(command, 'repo <command> [arguments]')}", file=sys.stderr)
     if not command:
-        print("Commands: create, configure, sync, review-token, release-app", file=sys.stderr)
+        print("Commands: " + ", ".join(descriptions), file=sys.stderr)
     print("Options: --help, -h", file=sys.stderr)
     if command == "create":
         print("Visibility: set exactly one of --public, --private, or --internal.", file=sys.stderr)
@@ -92,29 +92,16 @@ def usage(command: str = "") -> int:
         print(
             "token that posts `@codex review` (CODEX_REVIEW_TOKEN). Without a kind, both are rotated.", file=sys.stderr
         )
-    if command == "release-app":
-        print("register reads the release App's private key from the 1Password item", file=sys.stderr)
-        print(
-            f"{release_app.KEY_ITEM_TITLE!r} (a field or a Document; run it after you rotated the key) and",
-            file=sys.stderr,
-        )
-        print(
-            f"registers it as the Actions secret {release_app.KEY_ACTIONS_ENTRY} on every owned repository whose",
-            file=sys.stderr,
-        )
-        print(
-            "default-branch workflows reference that secret: merge that workflow first, then run it.", file=sys.stderr
-        )
-        print(f"{release_app.APP_SLUG} is installed on all of the owner's repositories.", file=sys.stderr)
+    if command == "app":
+        print("register updates keys on owned, non-archived, non-fork repositories.", file=sys.stderr)
+        print("Without a kind, both Apps are selected. Store each PEM as a field or Document.", file=sys.stderr)
     if command == "configure":
-        print("configure also sets up the release App (variable and secret) on a repository whose", file=sys.stderr)
-        print(
-            f"default-branch workflows reference {release_app.KEY_ACTIONS_ENTRY}; other repositories are skipped,",
-            file=sys.stderr,
-        )
-        print("so merge that workflow first, then run it.", file=sys.stderr)
-        print(f"{release_app.APP_SLUG} is installed on all of the owner's repositories;", file=sys.stderr)
-        print("nothing per repository is needed.", file=sys.stderr)
+        print("configure sets each referenced App's client ID variable and private key secret.", file=sys.stderr)
+    if command in {"configure", "app"}:
+        print("Only default-branch references count, so merge the workflow first.", file=sys.stderr)
+        for app in ci_app.APPS.values():
+            print(f"  furedea-{app.kind}: {app.secret} from 1Password item {app.item_title!r}", file=sys.stderr)
+        print("Both Apps are installed on all of the owner's repositories.", file=sys.stderr)
     return 1
 
 
@@ -279,7 +266,7 @@ def configure(repository: str) -> None:
         review_token.register_stored_review_token(repository, reviewer)
     enable_immutable_releases(repository)
     enable_codeql_default_setup(repository)
-    release_app.configure_release_app(repository)
+    ci_app.configure(repository)
 
 
 def create(arguments: list[str]) -> int:
@@ -355,9 +342,15 @@ def review_token_command(arguments: list[str]) -> int:
     return usage("review-token") if kinds is None else review_token.rotate(kinds)
 
 
-def release_app_command(arguments: list[str]) -> int:
-    """Dispatch the release-app subcommands."""
-    return release_app.register_everywhere() if arguments == ["register"] else usage("release-app")
+def app_command(arguments: list[str]) -> int:
+    """Register the named CI App's key, or both when no kind is given."""
+    match arguments:
+        case ["register"]:
+            return ci_app.register_everywhere(list(ci_app.APPS.values()))
+        case ["register", kind] if kind in ci_app.APPS:
+            return ci_app.register_everywhere([ci_app.APPS[kind]])
+        case _:
+            return usage("app")
 
 
 def configure_command(arguments: list[str]) -> int:
@@ -373,7 +366,7 @@ COMMANDS = {
     "sync": sync,
     "configure": configure_command,
     "review-token": review_token_command,
-    "release-app": release_app_command,
+    "app": app_command,
 }
 
 
