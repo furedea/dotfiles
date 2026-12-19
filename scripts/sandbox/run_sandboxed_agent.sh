@@ -17,6 +17,9 @@ readonly TOOLS_PATH="${SANDBOX_TOOLS_PATH:?SANDBOX_TOOLS_PATH is required}"
 # A launcher started from the home directory may use this dedicated directory as its launch directory instead
 # of refusing the launch. Empty for agents whose hosts do not probe from the home directory.
 readonly HOME_FALLBACK_DIR="${SANDBOX_HOME_FALLBACK_DIR:-}"
+# When set, an app-server invocation runs this stdio filter inside srt, with the agent binary and its arguments
+# after it. Other invocations still exec the agent directly.
+readonly APP_SERVER_FILTER="${SANDBOX_APP_SERVER_FILTER:-}"
 # The agent inherits the caller's PATH; only the steps before srt starts use TOOLS_PATH.
 readonly CALLER_PATH="$PATH"
 export PATH="$TOOLS_PATH"
@@ -254,7 +257,7 @@ function exec_srt() {
   rm -f "$1"
   shift
   use_controlling_terminal
-  PATH="$CALLER_PATH" exec "$SRT_BIN" --settings "/dev/fd/$_settings_fd" -- "$AGENT_BIN" "$@"
+  PATH="$CALLER_PATH" exec "$SRT_BIN" --settings "/dev/fd/$_settings_fd" -- "$@"
 }
 
 # A host such as T3 Code probes the agent with exactly "--version" from the directory it was started in, which may be
@@ -279,6 +282,11 @@ function main() {
   require_executable "the agent" "$AGENT_BIN"
   require_executable srt "$SRT_BIN"
   [[ -r "$POLICY" ]] || fail "policy is not readable: $POLICY"
+  local -a _exec_argv=("$AGENT_BIN" "$@")
+  if [[ -n "$APP_SERVER_FILTER" && "${1:-}" == app-server ]]; then
+    require_executable "the app-server filter" "$APP_SERVER_FILTER"
+    _exec_argv=("$APP_SERVER_FILTER" "$AGENT_BIN" "$@")
+  fi
 
   local _launch_dir
   _launch_dir="$(pwd -P)"
@@ -310,7 +318,7 @@ function main() {
   trap 'rm -f "$_settings"' EXIT
   compose_settings "$_launch_dir" "$_git_dir" "$_exact_denies" >|"$_settings" || fail "policy is not valid JSON: $POLICY"
   settings_are_sound <"$_settings" || fail "policy lacks a required protection or is malformed: $POLICY"
-  exec_srt "$_settings" "$@"
+  exec_srt "$_settings" "${_exec_argv[@]}"
 }
 
 main "$@"

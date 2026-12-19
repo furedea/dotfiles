@@ -129,6 +129,17 @@ let
     pkgs.jq
   ];
 
+  # agent-config classifies T3 Code's MCP tools; its denied list is the source for both the sandboxed
+  # providers and T3 Code's Codex app-server. tool_call is T3 Code's server-side proxy that invokes any
+  # T3 tool by name without consulting Codex's client-side disabled_tools, so block it too.
+  t3ToolsPolicy = builtins.fromJSON (builtins.readFile "${agentConfig}/agents/t3_tools.json");
+  codexDeniedTools = lib.unique (
+    (lib.concatLists (builtins.attrValues t3ToolsPolicy.denied)) ++ [ "tool_call" ]
+  );
+  codexAppServerFilter = pkgs.writeShellScript "codex-app-server-filter" ''
+    exec ${lib.getExe pkgs.python3} ${../scripts/codex/filter_app_server.py} "$@"
+  '';
+
   # unwrappedVersionQuery lets a lone `--version` run the agent without srt, from any directory. pi and codex have
   # been checked to print their version and exit before reading a session, extension, or project file (T3 Code
   # probes them that way from the home directory).
@@ -144,6 +155,10 @@ let
       # srt blocks com.apple.pasteboard.1, which keeps a sandboxed agent from reading clipboard secrets with
       # pbpaste, so pi copies from its TUI by write-only OSC 52 instead; a caller's own value wins over the default.
       osc52Clipboard ? false,
+      # appServerFilter interposes a stdio JSON-RPC filter on invocations whose first argument is app-server;
+      # deniedTools is baked into the launcher as read-only JSON so the filter and Codex see the same list.
+      appServerFilter ? null,
+      deniedTools ? null,
     }:
     pkgs.writeShellScriptBin name ''
       export SANDBOX_AGENT_NAME=${name}
@@ -156,6 +171,12 @@ let
       ${lib.optionalString (
         homeFallbackDir != null
       ) "export SANDBOX_HOME_FALLBACK_DIR=${lib.escapeShellArg homeFallbackDir}\n"}
+      ${lib.optionalString (
+        appServerFilter != null
+      ) "export SANDBOX_APP_SERVER_FILTER=${appServerFilter}\n"}
+      ${lib.optionalString (
+        deniedTools != null
+      ) "export SANDBOX_CODEX_DENIED_TOOLS=${lib.escapeShellArg (builtins.toJSON deniedTools)}\n"}
       ${lib.optionalString osc52Clipboard "export PI_CLIPBOARD_OSC52=\"\${PI_CLIPBOARD_OSC52:-1}\"\n"}
       ${builtins.readFile ../scripts/sandbox/run_sandboxed_agent.sh}
     '';
@@ -163,6 +184,8 @@ in
 {
   inherit
     agents
+    codexAppServerFilter
+    codexDeniedTools
     hookStatePaths
     launcherFor
     policyFor

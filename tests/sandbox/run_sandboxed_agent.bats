@@ -25,6 +25,35 @@ setup() {
   [ "$status" -eq 7 ]
 }
 
+@test "an app-server invocation runs through the configured stdio filter inside srt" {
+  local -r _filter="$BATS_TEST_TMPDIR/filter"
+  printf '#!/usr/bin/env bash\nprintf "filter\\n"\nprintf "%%s\\n" "$@"\n' >|"$_filter"
+  chmod 0700 "$_filter"
+
+  SANDBOX_APP_SERVER_FILTER="$_filter" run_launcher_in "$WORK" app-server -c thread_unload_delay_secs=0
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '%s\n' filter "$AGENT_STUB" app-server -c thread_unload_delay_secs=0)" ]
+}
+
+@test "invocations other than app-server keep the agent binary directly" {
+  local -r _filter="$BATS_TEST_TMPDIR/filter"
+  printf '#!/usr/bin/env bash\nprintf "filter\\n"\n' >|"$_filter"
+  chmod 0700 "$_filter"
+
+  SANDBOX_APP_SERVER_FILTER="$_filter" run_launcher_in "$WORK" --help
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "--help" ]
+}
+
+@test "a missing app-server filter stops the launch" {
+  SANDBOX_APP_SERVER_FILTER="$BATS_TEST_TMPDIR/missing-filter" run_launcher_in "$WORK" app-server
+
+  assert_not_started
+  [[ "$stderr" == *"the app-server filter is not executable"* ]]
+}
+
 @test "srt reads the settings through a descriptor and no settings file is left behind" {
   mkdir "$BATS_TEST_TMPDIR/tmp"
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
