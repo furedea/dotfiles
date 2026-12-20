@@ -16,11 +16,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797684996,
-        "narHash": "sha256-QnQnR9/3iusdYhYR92Wm5QK6OqLbaItAJOQbjiez8R4=",
+        "lastModified": 1797755768,
+        "narHash": "sha256-0WsdZjWhMXi1rZBX6o5Lgb0SAaH3DxgWo75l2UG7/Fg=",
         "owner": "furedea",
         "repo": "agent-config",
-        "rev": "739748b5391aa439144e45d580b2935d3c6933f3",
+        "rev": "29ad397a58b2946a13e19124f9c8a7666c213b44",
         "type": "github"
       },
       "original": {
