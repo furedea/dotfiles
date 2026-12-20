@@ -346,19 +346,23 @@ are mutually exclusive. Common creation options include `--template`, `--descrip
 clone destination (`--clone`, `--source`, `--push`, and `--remote`) are
 rejected. Run `repo create --help` for details.
 
-Apply the standard repository settings, vulnerability alerts, and ruleset to
-an existing repository:
+`repo create` applies the ruleset automatically. Choose a template that reports
+both `all-green` and `review-gate`. A missing required check blocks ordinary merges.
+
+For an existing repository, merge `review-gate.yml` into its default branch and
+verify that it reports `review-gate`. Then run `repo configure` to apply the
+standard repository settings, vulnerability alerts, and ruleset.
 
 ```sh
 repo configure <name-or-owner/name>
 ```
 
-The ruleset requires a pull request, the `all-green` check, and one approving
-review that is dismissed by a later push, and every review thread to be
-resolved before merging. Only repository admins may bypass it,
-and only when merging a pull request. Approval of the last push is not
-required. See
-[ADR-0040](docs/adr/0040_drop_last_push_approval_on_main.md).
+The ruleset requires an up-to-date pull request with both `all-green` and
+`review-gate` passing. The gate accepts either approval by `@furedea` on the
+current head commit or a change that meets the low-risk policy. GitHub's
+required approval count is zero. A new push dismisses stale approvals.
+Resolve every review thread before squash merging. Only repository admins
+may bypass the ruleset, and only through a pull request.
 
 `repo configure` also enables immutable releases, so tags and assets of releases
 published from then on cannot change; releases published earlier stay mutable.
