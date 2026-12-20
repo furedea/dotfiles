@@ -6,6 +6,7 @@ import pytest
 from tests.runtime import REPO_ROOT
 
 ADMIN_ROLE_ID = 5
+GITHUB_ACTIONS_INTEGRATION_ID = 15368
 
 
 @pytest.fixture
@@ -22,8 +23,8 @@ def test_review_gate_replaces_the_approval_count_on_up_to_date_branches(ruleset:
     checks = next(rule for rule in ruleset["rules"] if rule["type"] == "required_status_checks")["parameters"]
     assert checks["strict_required_status_checks_policy"] is True
     assert sorted(checks["required_status_checks"], key=lambda check: check["context"]) == [
-        {"context": "all-green"},
-        {"context": "review-gate"},
+        {"context": "all-green", "integration_id": GITHUB_ACTIONS_INTEGRATION_ID},
+        {"context": "review-gate", "integration_id": GITHUB_ACTIONS_INTEGRATION_ID},
     ]
     assert pull_request["required_approving_review_count"] == 0
 
