@@ -8,7 +8,6 @@
   llm-agents,
   agent-harness,
   agent-config,
-  agent-platform,
   treefmt-config,
   system,
   enableT3Service,
@@ -108,35 +107,6 @@ let
     export TOOLS_PATH=${lib.makeBinPath (import ../agent_github_token.nix pkgs).tools}
     ${builtins.readFile ../../scripts/github-app-token/mint_github_app_token.sh}
   '';
-  # The GitHub Gateway alone holds a GitHub write token; agents reach it only through gh-gw and its socket
-  # (furedea/agent-config#291). Until the management VM (#181) it runs as this user beside the agents.
-  agentPlatformPackages = agent-platform.packages.${system};
-  githubGatewayStateDir = "${config.xdg.stateHome}/agent-platform/gateway";
-  githubGatewayRunDir = "${config.xdg.stateHome}/agent-platform/run";
-  githubGatewaySocket = "${githubGatewayRunDir}/github-gateway.sock";
-  # The owner's decisions arrive here. It lives in the state directory, which the agent sandboxes deny, and never
-  # in the run directory whose agent socket they may connect to.
-  githubGatewayAdminSocket = "${githubGatewayStateDir}/admin.sock";
-  githubGatewayConfigFile = "agent-platform/github-gateway.json";
-  githubGatewayToken = {
-    inherit (agentGithubToken) appId privateKeyPath intervalSecs;
-    # What the Gateway does for agents: CI reruns, pushes, Issues, PRs.
-    permissions = [
-      "actions=write"
-      "contents=write"
-      "issues=write"
-      "metadata=read"
-      "pull_requests=write"
-    ];
-  };
-  # A push that changes a workflow waits for the owner's approval (`github-gateway admin approve <id>`). Only then does
-  # the Gateway mint this token, for the pushed repository alone, use it once, and revoke it. The regular token above
-  # never holds `workflows`.
-  githubGatewayStepUpPermissions = [
-    "contents=write"
-    "workflows=write"
-    "metadata=read"
-  ];
   # Agents started by launchd or T3 do not read .zshenv, so they receive the same opt-outs.
   telemetryOptOuts = {
     GH_TELEMETRY = "disabled";
@@ -407,6 +377,10 @@ let
 in
 {
   imports = [
+    (import ./agent_platform.nix {
+      inherit agentGithubToken mintGithubAppToken;
+      inherit (harnessDoctor) stamped;
+    })
     ./t3_settings.nix
   ];
 
@@ -469,8 +443,6 @@ in
     sandboxedDsh
     codexPackage
     sandboxedFreehand
-    agentPlatformPackages.gh-gw
-    agentPlatformPackages.github-gateway
     sandboxedPi
     unstable.sandbox-runtime
     t3codePackage
@@ -769,7 +741,7 @@ in
       claude.settings.env = {
         NVIM_LOG_FILE = nvimLogFile;
         GH_CONFIG_DIR = agentGithubToken.configDir;
-        GITHUB_GATEWAY_SOCKET = githubGatewaySocket;
+        inherit (config.home.sessionVariables) GITHUB_GATEWAY_SOCKET;
         DISABLE_TELEMETRY = "1";
         DISABLE_ERROR_REPORTING = "1";
         DISABLE_FEEDBACK_COMMAND = "1";
@@ -783,7 +755,7 @@ in
         shell_environment_policy.set = {
           NVIM_LOG_FILE = nvimLogFile;
           GH_CONFIG_DIR = agentGithubToken.configDir;
-          GITHUB_GATEWAY_SOCKET = githubGatewaySocket;
+          inherit (config.home.sessionVariables) GITHUB_GATEWAY_SOCKET;
           ${pytestWorkers.envName} = pytestWorkers.envValue;
         }
         // telemetryOptOuts;
@@ -907,44 +879,6 @@ in
         ProcessType = "Background";
         StandardOutPath = "${config.home.homeDirectory}/Library/Logs/agent-github-token.log";
         StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/agent-github-token.log";
-      };
-    };
-    # The Gateway reads the token file again for every request, so a rotated token needs no restart.
-    github-gateway-token = {
-      enable = true;
-      config = {
-        ProgramArguments = harnessDoctor.stamped "github-gateway-token" (
-          [
-            "${mintGithubAppToken}"
-            "--format"
-            "raw"
-            (toString githubGatewayToken.appId)
-            githubGatewayToken.privateKeyPath
-            githubGatewayStateDir
-          ]
-          ++ githubGatewayToken.permissions
-        );
-        StartInterval = githubGatewayToken.intervalSecs;
-        RunAtLoad = true;
-        ProcessType = "Background";
-        StandardOutPath = "${config.home.homeDirectory}/Library/Logs/github-gateway-token.log";
-        StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/github-gateway-token.log";
-      };
-    };
-    github-gateway = {
-      enable = true;
-      config = {
-        ProgramArguments = [
-          (lib.getExe agentPlatformPackages.github-gateway)
-          "--config"
-          "${config.xdg.configHome}/${githubGatewayConfigFile}"
-        ];
-        # Every git command the Gateway runs gets only this PATH from its environment.
-        EnvironmentVariables.PATH = lib.makeBinPath [ pkgs.git ];
-        KeepAlive = true;
-        RunAtLoad = true;
-        StandardOutPath = "${config.home.homeDirectory}/Library/Logs/github-gateway.log";
-        StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/github-gateway.log";
       };
     };
   }
@@ -1074,7 +1008,7 @@ in
           T3CODE_HOME = t3ServerState;
           T3CODE_HOST = "127.0.0.1";
           T3CODE_PORT = t3ServerPort;
-          GITHUB_GATEWAY_SOCKET = githubGatewaySocket;
+          inherit (config.home.sessionVariables) GITHUB_GATEWAY_SOCKET T3CODE_WORKFLOWS;
           ${t3Telemetry.envName} = t3Telemetry.envValue;
           ${t3Telemetry.otelEnvName} = t3Telemetry.otelEnvValue;
           ${t3Telemetry.doNotTrackEnvName} = t3Telemetry.doNotTrackEnvValue;
@@ -1095,12 +1029,6 @@ in
   };
 
   home.activation = {
-    # The Gateway creates its state below these but not the socket directory, and agents must not
-    # write either; the sandbox denies them both and allows only a connection to the socket.
-    githubGatewayDirectories = lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
-      mkdir -p "${githubGatewayStateDir}" "${githubGatewayRunDir}"
-      chmod 0700 "${githubGatewayStateDir}" "${githubGatewayRunDir}"
-    '';
     # launchd opens the log file before the server runs and does not create its directory.
     atuinServerDirectory = lib.mkIf enableAtuinServer (
       lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
@@ -1158,42 +1086,6 @@ in
       config.home.file."Library/Application Support/lazygit/config.yml".source;
     # Automation must not inherit a project's virtualenv interpreter or user site packages.
     "dotfiles/bin/python3".source = automationPython;
-    ${githubGatewayConfigFile}.text = builtins.toJSON {
-      socket_path = githubGatewaySocket;
-      admin_socket_path = githubGatewayAdminSocket;
-      gateway = {
-        token_path = "${githubGatewayStateDir}/token";
-        state_dir = "${githubGatewayStateDir}/state";
-        mirrors_dir = "${githubGatewayStateDir}/mirrors";
-        audit_log_path = "${githubGatewayStateDir}/audit.jsonl";
-        trusted_owners = [ "furedea" ];
-        app_login = "furedea-agent[bot]";
-        github_api_url = "https://api.github.com";
-        git_remote_template = "https://github.com/{repository}.git";
-        step_up = {
-          mode = "inline";
-          mint_command = [
-            "${mintGithubAppToken}"
-            "--format"
-            "raw"
-            "--repository"
-            "{name}"
-            (toString githubGatewayToken.appId)
-            githubGatewayToken.privateKeyPath
-            "{token_dir}"
-          ]
-          ++ githubGatewayStepUpPermissions;
-        };
-        auto_merge = {
-          allow = [
-            "docs"
-            "test"
-            "refactor"
-            "renovate"
-          ];
-        };
-      };
-    };
     # Packages unpack into the shared virtual store outside the project, where the agent sandbox
     # allows the .idea and .vscode directories some packages ship; node_modules holds only links.
     # pnpm 11 reads its own settings only from this YAML file, no longer from rc.

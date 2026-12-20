@@ -299,9 +299,8 @@ let
             "~/.local/state/agent-platform/run/github-gateway.sock"
           ]
         && network.allowLocalBinding == declaredSandbox.network.allowLocalBinding;
-      # Only the owner decides a step-up approval, so no agent may connect to the admin socket.
-      "${name}-sandbox-never-allows-github-gateway-admin-socket" =
-        !(sandboxAllowsGatewayAdminSocket home network.allowUnixSockets);
+      "${name}-sandbox-denies-sockets-in-gateway-state" =
+        !(sandboxAllowsGatewayStateSocket home network.allowUnixSockets);
       "${name}-sandbox-denies-agent-credentials" = includes [
         "~/.ssh"
         "~/.config/gh"
@@ -439,14 +438,12 @@ let
   agentGithubTokenJob = host: host.launchd.agents.agent-github-token.config;
   gatewayStateDir = host: "${host.xdg.stateHome}/agent-platform/gateway";
   gatewaySocket = host: "${host.xdg.stateHome}/agent-platform/run/github-gateway.sock";
-  gatewayAdminSocket = host: "${gatewayStateDir host}/admin.sock";
   # The text refers to the mint script's store path; reading it as data needs the context dropped.
   gatewayConfig =
     host: builtins.fromJSON (builtins.unsafeDiscardStringContext (gatewayConfigFile host).text);
   gatewayStepUpMintCommand = host: (gatewayConfig host).gateway.step_up.mint_command;
-  # Sandbox policies write the home directory as `~`, so the admin socket is looked for in both spellings, and
-  # anything below the Gateway's state directory counts as it.
-  sandboxAllowsGatewayAdminSocket =
+  # Sandbox policies can spell the private state directory with either ~ or an absolute path.
+  sandboxAllowsGatewayStateSocket =
     host: allowedSockets:
     let
       stateDir = gatewayStateDir host;
@@ -457,7 +454,7 @@ let
     ) allowedSockets;
   gatewayTokenJob = host: host.launchd.agents.github-gateway-token.config;
   gatewayService = host: host.launchd.agents.github-gateway.config;
-  gatewayConfigFile = host: host.xdg.configFile."agent-platform/github-gateway.json";
+  gatewayConfigFile = host: host.xdg.configFile."agent-platform/github_gateway.json";
   automationPython =
     inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.python315;
   harnessDoctorPackage =
@@ -568,6 +565,7 @@ let
   };
   t3ManagedServerSettings = {
     enableAgentBrowserAccess = false;
+    workflowsEnabled = true;
     defaultAutoPull = true;
     defaultModelSelection = {
       instanceId = "antigravity";
@@ -828,11 +826,13 @@ in
               service = gatewayService host;
             in
             host.launchd.agents.github-gateway.enable
+            && !(host.xdg.configFile ? "agent-platform/auto_merge.json")
+            && (host.home.sessionVariables.GITHUB_GATEWAY_SOCKET or null) == gatewaySocket host
             &&
               service.ProgramArguments == [
                 (lib.getExe agentPlatformPackages.github-gateway)
                 "--config"
-                "${host.xdg.configHome}/agent-platform/github-gateway.json"
+                "${host.xdg.configHome}/agent-platform/github_gateway.json"
               ]
             && service.KeepAlive
             && service.RunAtLoad
@@ -841,7 +841,6 @@ in
             &&
               gatewayConfig host == {
                 socket_path = gatewaySocket host;
-                admin_socket_path = gatewayAdminSocket host;
                 gateway = {
                   token_path = "${gatewayStateDir host}/token";
                   state_dir = "${gatewayStateDir host}/state";
@@ -852,7 +851,6 @@ in
                   github_api_url = "https://api.github.com";
                   git_remote_template = "https://github.com/{repository}.git";
                   step_up = {
-                    mode = "inline";
                     mint_command = [
                       (builtins.head (gatewayStepUpMintCommand host))
                       "--format"
@@ -868,12 +866,12 @@ in
                     ];
                   };
                   auto_merge = {
-                    allow = [
-                      "docs"
-                      "test"
-                      "refactor"
-                      "renovate"
-                    ];
+                    enabled = false;
+                    allowed_pr_types = [ ];
+                    required_labels = [ ];
+                    blocked_labels = [ ];
+                    blocked_repositories = [ ];
+                    blocked_paths = [ ];
                   };
                 };
               }
@@ -920,30 +918,13 @@ in
             mbpHome
             mbaHome
           ];
-      # The admin socket decides approvals: it must be a second socket outside the run directory that agents reach.
-      github-gateway-admin-socket-is-private-to-the-gateway =
-        builtins.all
-          (
-            host:
-            let
-              config = gatewayConfig host;
-            in
-            config.admin_socket_path == gatewayAdminSocket host
-            && config.admin_socket_path != config.socket_path
-            && lib.hasPrefix "${gatewayStateDir host}/" config.admin_socket_path
-            && !(lib.hasPrefix "${dirOf config.socket_path}/" config.admin_socket_path)
-          )
-          [
-            mbpHome
-            mbaHome
-          ];
       # Claude and Codex take their socket lists from agent-config; the sandboxed agents are checked per policy.
-      github-gateway-admin-socket-in-no-agent-sandbox =
-        !(sandboxAllowsGatewayAdminSocket home (claudeSettings.sandbox.network.allowUnixSockets or [ ]))
-        && !(sandboxAllowsGatewayAdminSocket home (
+      github-gateway-state-sockets-in-no-agent-sandbox =
+        !(sandboxAllowsGatewayStateSocket home (claudeSettings.sandbox.network.allowUnixSockets or [ ]))
+        && !(sandboxAllowsGatewayStateSocket home (
           builtins.attrNames (codexSettings.permissions.guarded.network.unix_sockets or { })
         ));
-      # The Gateway keeps approvals and its token below this directory, and creates the admin socket in it.
+      # The Gateway keeps its write token and mirrors below this directory.
       github-gateway-state-dir-is-created-private =
         builtins.all
           (
@@ -992,7 +973,11 @@ in
             mbpHome
             mbaHome
           ];
-      gh-gw-on-path = builtins.elem agentPlatformPackages.gh-gw home.home.packages;
+      agent-platform-tools-on-path = hasAll [
+        agentPlatformPackages.gh-gw
+        agentPlatformPackages.github-gateway
+        agentPlatformPackages.gh-auto-merge
+      ] home.home.packages;
       # gh-gw finds the Gateway through this variable in agents that skip .zshenv.
       github-gateway-socket-in-agent-envs =
         (claudeEnv.GITHUB_GATEWAY_SOCKET or null) == gatewaySocket home
@@ -1419,6 +1404,10 @@ in
       t3-service-existing-state = t3Service.EnvironmentVariables.T3CODE_HOME == t3ServiceState;
       t3-service-github-gateway-socket =
         (t3Service.EnvironmentVariables.GITHUB_GATEWAY_SOCKET or null) == gatewaySocket mbpHome;
+      t3-service-packaged-workflows =
+        (t3Service.EnvironmentVariables.T3CODE_WORKFLOWS or null) == "${agentPlatformPackages.t3-workflows}"
+        && !(t3Service.EnvironmentVariables ? T3_ISSUE_TO_PR)
+        && !(mbaHome.home.sessionVariables ? T3CODE_WORKFLOWS);
       t3-service-loopback = t3Service.EnvironmentVariables.T3CODE_HOST == "127.0.0.1";
       t3-service-own-port =
         t3Service.EnvironmentVariables.T3CODE_PORT == "3774"
@@ -1675,6 +1664,13 @@ in
 
   # These build or run Darwin binaries, so they cannot execute on a Linux runner.
   darwinOnly = {
+    # gh-gw selects the service schema by file name. Validate the actual Home Manager file.
+    github-gateway-config = pkgs.runCommand "github-gateway-config" { } ''
+      ln -s ${(gatewayConfigFile home).source} github_gateway.json
+      ${lib.getExe agentPlatformPackages.gh-gw} config validate --config github_gateway.json
+      touch "$out"
+    '';
+
     # Building the package runs the vendor signature check on the release binary.
     codex-official-signed = codexPackage;
 

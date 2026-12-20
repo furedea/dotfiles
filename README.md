@@ -199,12 +199,19 @@ which `GITHUB_GATEWAY_SOCKET` names for `gh-gw` in shells, Claude Code, Codex, a
 into `~/.local/state/agent-platform/gateway/token` every 15 minutes. Their logs are
 `~/Library/Logs/github-gateway.log` and `~/Library/Logs/github-gateway-token.log`.
 
-A push that changes `.github/workflows/` waits for the owner instead of going to GitHub. The owner approves
-it in a terminal with `github-gateway admin --config ~/.config/agent-platform/github-gateway.json approve <id>`
-(`list` and `show <id>` first; Touch ID confirms). Only then does the Gateway mint a token with
-`workflows=write` for that one repository, push once, and revoke it. The decision arrives on
-`~/.local/state/agent-platform/gateway/admin.sock`, which no agent sandbox may reach. The GitHub App needs the
-Workflows permission for the mint to succeed.
+Home Manager generates `~/.config/agent-platform/github_gateway.json` and installs
+`github-gateway`, `gh-gw`, and `gh-auto-merge`. Validate the installed configuration with
+`gh-gw config validate --config ~/.config/agent-platform/github_gateway.json`.
+Local auto-merge stays disabled. CI reads its policy from `reusable-workflows/config/auto_merge.json`.
+
+For a push that changes `.github/workflows/`, the Gateway prompts the owner inline.
+After confirmation it mints a token with `workflows=write` for that repository, pushes once,
+and revokes the token. The GitHub App needs the Workflows permission for this step.
+Create issues without `agent:run`. Adding the label through `gh-gw issue edit` also prompts the owner.
+
+On the MacBook Pro, the launchd T3 server enables Workflows and loads the packaged
+`issue_to_pr.ts` through `T3CODE_WORKFLOWS`. Dotfiles leaves `T3_ISSUE_TO_PR` unset,
+so the workflow registers no issue polling until a policy is supplied.
 
 #### Harness Doctor
 
@@ -339,19 +346,23 @@ are mutually exclusive. Common creation options include `--template`, `--descrip
 clone destination (`--clone`, `--source`, `--push`, and `--remote`) are
 rejected. Run `repo create --help` for details.
 
-Apply the standard repository settings, vulnerability alerts, and ruleset to
-an existing repository:
+`repo create` applies the ruleset automatically. Choose a template that reports
+both `all-green` and `review-gate`. A missing required check blocks ordinary merges.
+
+For an existing repository, merge `review-gate.yml` into its default branch and
+verify that it reports `review-gate`. Then run `repo configure` to apply the
+standard repository settings, vulnerability alerts, and ruleset.
 
 ```sh
 repo configure <name-or-owner/name>
 ```
 
-The ruleset requires a pull request, the `all-green` check, and one approving
-review that is dismissed by a later push, and every review thread to be
-resolved before merging. Only repository admins may bypass it,
-and only when merging a pull request. Approval of the last push is not
-required. See
-[ADR-0040](docs/adr/0040_drop_last_push_approval_on_main.md).
+The ruleset requires an up-to-date pull request with both `all-green` and
+`review-gate` passing. The gate accepts either approval by `@furedea` on the
+current head commit or a change that meets the low-risk policy. GitHub's
+required approval count is zero. A new push dismisses stale approvals.
+Resolve every review thread before squash merging. Only repository admins
+may bypass the ruleset, and only through a pull request.
 
 `repo configure` also enables immutable releases, so tags and assets of releases
 published from then on cannot change; releases published earlier stay mutable.
