@@ -199,12 +199,19 @@ which `GITHUB_GATEWAY_SOCKET` names for `gh-gw` in shells, Claude Code, Codex, a
 into `~/.local/state/agent-platform/gateway/token` every 15 minutes. Their logs are
 `~/Library/Logs/github-gateway.log` and `~/Library/Logs/github-gateway-token.log`.
 
-A push that changes `.github/workflows/` waits for the owner instead of going to GitHub. The owner approves
-it in a terminal with `github-gateway admin --config ~/.config/agent-platform/github-gateway.json approve <id>`
-(`list` and `show <id>` first; Touch ID confirms). Only then does the Gateway mint a token with
-`workflows=write` for that one repository, push once, and revoke it. The decision arrives on
-`~/.local/state/agent-platform/gateway/admin.sock`, which no agent sandbox may reach. The GitHub App needs the
-Workflows permission for the mint to succeed.
+Home Manager generates `~/.config/agent-platform/github_gateway.json` and installs
+`github-gateway`, `gh-gw`, and `gh-auto-merge`. Validate the installed configuration with
+`gh-gw config validate --config ~/.config/agent-platform/github_gateway.json`.
+Local auto-merge stays disabled. CI reads its policy from `reusable-workflows/config/auto_merge.json`.
+
+For a push that changes `.github/workflows/`, the Gateway prompts the owner inline.
+After confirmation it mints a token with `workflows=write` for that repository, pushes once,
+and revokes the token. The GitHub App needs the Workflows permission for this step.
+Create issues without `agent:run`. Adding the label through `gh-gw issue edit` also prompts the owner.
+
+On the MacBook Pro, the launchd T3 server enables Workflows and loads the packaged
+`issue_to_pr.ts` through `T3CODE_WORKFLOWS`. Dotfiles leaves `T3_ISSUE_TO_PR` unset,
+so the workflow registers no issue polling until a policy is supplied.
 
 #### Harness Doctor
 

@@ -2,6 +2,7 @@
 # into them instead of linking them (ADR-0046). A managed key changed in the UI returns
 # to this value at the next switch; every other key stays as the UI left it.
 {
+  config,
   pkgs,
   lib,
   enableT3Service,
@@ -59,6 +60,8 @@ let
   # The server's settings, applied to every thread it runs; it reloads the file on change.
   serverSettings = {
     enableAgentBrowserAccess = false;
+    # The packaged issue workflow registers no scanner without a T3_ISSUE_TO_PR policy.
+    workflowsEnabled = config.services.agent-platform.workflows.enable;
     defaultAutoPull = true;
     defaultModelSelection = {
       instanceId = "antigravity";
