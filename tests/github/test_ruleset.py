@@ -24,7 +24,7 @@ def test_review_gate_replaces_the_approval_count_on_up_to_date_branches(ruleset:
     assert checks["strict_required_status_checks_policy"] is True
     assert sorted(checks["required_status_checks"], key=lambda check: check["context"]) == [
         {"context": "all-green", "integration_id": GITHUB_ACTIONS_INTEGRATION_ID},
-        {"context": "review-gate", "integration_id": GITHUB_ACTIONS_INTEGRATION_ID},
+        {"context": "review-gate / review-gate", "integration_id": GITHUB_ACTIONS_INTEGRATION_ID},
     ]
     assert pull_request["required_approving_review_count"] == 0
 
