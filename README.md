@@ -347,20 +347,21 @@ clone destination (`--clone`, `--source`, `--push`, and `--remote`) are
 rejected. Run `repo create --help` for details.
 
 `repo create` applies the ruleset automatically. Choose a template that reports
-both `all-green` and `review-gate`. A missing required check blocks ordinary merges.
+both `all-green` and `review-gate / review-gate`. A missing required check blocks
+ordinary merges.
 
 For an existing repository, merge `review-gate.yml` into its default branch and
-verify that it reports `review-gate`. Then run `repo configure` to apply the
-standard repository settings, vulnerability alerts, and ruleset.
+verify that it reports `review-gate / review-gate`. Then run `repo configure` to
+apply the standard repository settings, vulnerability alerts, and ruleset.
 
 ```sh
 repo configure <name-or-owner/name>
 ```
 
 The ruleset requires an up-to-date pull request with both `all-green` and
-`review-gate` passing. The gate accepts either approval by `@furedea` on the
-current head commit or a change that meets the low-risk policy. GitHub's
-required approval count is zero. A new push dismisses stale approvals.
+`review-gate / review-gate` passing. The gate accepts either approval by
+`@furedea` on the current head commit or a change that meets the low-risk policy.
+GitHub's required approval count is zero. A new push dismisses stale approvals.
 Resolve every review thread before squash merging. Only repository admins
 may bypass the ruleset, and only through a pull request.
 

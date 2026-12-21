@@ -30,7 +30,7 @@
         "strict_required_status_checks_policy": true,
         "required_status_checks": [
           { "context": "all-green", "integration_id": 15368 },
-          { "context": "review-gate", "integration_id": 15368 }
+          { "context": "review-gate / review-gate", "integration_id": 15368 }
         ]
       }
     }
