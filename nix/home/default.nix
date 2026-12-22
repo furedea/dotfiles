@@ -1009,6 +1009,11 @@ in
           T3CODE_HOST = "127.0.0.1";
           T3CODE_PORT = t3ServerPort;
           inherit (config.home.sessionVariables) GITHUB_GATEWAY_SOCKET T3CODE_WORKFLOWS;
+          T3_ISSUE_TO_PR = builtins.toJSON (
+            import ./t3_issue_to_pr.nix {
+              homeDirectory = config.home.homeDirectory;
+            }
+          );
           ${t3Telemetry.envName} = t3Telemetry.envValue;
           ${t3Telemetry.otelEnvName} = t3Telemetry.otelEnvValue;
           ${t3Telemetry.doNotTrackEnvName} = t3Telemetry.doNotTrackEnvValue;

@@ -209,9 +209,10 @@ After confirmation it mints a token with `workflows=write` for that repository, 
 and revokes the token. The GitHub App needs the Workflows permission for this step.
 Create issues without `agent:run`. Adding the label through `gh-gw issue edit` also prompts the owner.
 
-On the MacBook Pro, the launchd T3 server enables Workflows and loads the packaged
-`issue_to_pr.ts` through `T3CODE_WORKFLOWS`. Dotfiles leaves `T3_ISSUE_TO_PR` unset,
-so the workflow registers no issue polling until a policy is supplied.
+On the MacBook Pro, the launchd T3 server enables Workflows, loads the packaged
+`issue_to_pr.ts` through `T3CODE_WORKFLOWS`, and passes the managed `T3_ISSUE_TO_PR`
+policy (`nix/home/t3_issue_to_pr.nix`) so issues explicitly labeled `agent:run` by
+`@furedea` or `@furedea-agent[bot]` are dispatched to isolated worker worktrees.
 
 #### Harness Doctor
 

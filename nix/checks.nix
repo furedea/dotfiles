@@ -1405,8 +1405,38 @@ in
       t3-service-github-gateway-socket =
         (t3Service.EnvironmentVariables.GITHUB_GATEWAY_SOCKET or null) == gatewaySocket mbpHome;
       t3-service-packaged-workflows =
+        let
+          policyJson = t3Service.EnvironmentVariables.T3_ISSUE_TO_PR or null;
+          policy = builtins.fromJSON policyJson;
+          repos = map (entry: entry.repository) policy.repositories;
+        in
         (t3Service.EnvironmentVariables.T3CODE_WORKFLOWS or null) == "${agentPlatformPackages.t3-workflows}"
-        && !(t3Service.EnvironmentVariables ? T3_ISSUE_TO_PR)
+        && builtins.isString policyJson
+        && policy.trusted_owners == [ "furedea" ]
+        &&
+          policy.trusted_authors == [
+            "U_kgDOB-EKtQ"
+            "BOT_kgDOFH54dg"
+          ]
+        &&
+          policy.trusted_labelers == [
+            "U_kgDOB-EKtQ"
+            "BOT_kgDOFH54dg"
+          ]
+        && policy.concurrency == 6
+        && policy.model.instance_id == "codex"
+        && policy.model.name == "gpt-6.3-astra"
+        &&
+          policy.model.options == [
+            {
+              id = "reasoningEffort";
+              value = "xhigh";
+            }
+          ]
+        && builtins.length repos == 15
+        && builtins.elem "furedea/agent-config" repos
+        && builtins.elem "furedea/dotfiles" repos
+        && builtins.elem "furedea/reusable-workflows" repos
         && !(mbaHome.home.sessionVariables ? T3CODE_WORKFLOWS);
       t3-service-loopback = t3Service.EnvironmentVariables.T3CODE_HOST == "127.0.0.1";
       t3-service-own-port =
