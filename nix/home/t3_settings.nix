@@ -60,7 +60,7 @@ let
   # The server's settings, applied to every thread it runs; it reloads the file on change.
   serverSettings = {
     enableAgentBrowserAccess = false;
-    # The packaged issue workflow registers no scanner without a T3_ISSUE_TO_PR policy.
+    # The packaged issue workflow dispatches only issues labeled `agent:run` under T3_ISSUE_TO_PR.
     workflowsEnabled = config.services.agent-platform.workflows.enable;
     defaultAutoPull = true;
     defaultModelSelection = {
