@@ -23,7 +23,7 @@ exclude-newer = "1 week"
 
 [dependency-groups]
 typecheck = [
-  "ty==0.0.108",
+  "ty==0.0.115",
 ]
 test = [
   "hypothesis==6.170.29",
